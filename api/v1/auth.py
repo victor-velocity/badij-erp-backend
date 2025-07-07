@@ -1,0 +1,82 @@
+# erp_backend/auth.py
+from flask import request, g, current_app, jsonify
+from functools import wraps
+from supabase import create_client, Client
+import jwt
+import os
+
+# Initialize Supabase clients (these will be set from app.py's config)
+# We'll use current_app.config to get these values after app context is pushed
+public_supabase_client: Client = None
+service_supabase_client: Client = None
+
+def init_supabase_clients(app):
+    """Initializes global Supabase clients using app config."""
+    global public_supabase_client, service_supabase_client
+    public_supabase_client = create_client(app.config['SUPABASE_URL'], app.config['SUPABASE_KEY'])
+    service_supabase_client = create_client(app.config['SUPABASE_URL'], app.config['SUPABASE_SERVICE_KEY'])
+
+def load_user_from_jwt():
+    """
+    Middleware to extract and verify JWT from Authorization header.
+    Sets g.current_user (auth.uid) and g.user_role (from user_metadata)
+    and initializes g.supabase_user_client for RLS-aware database operations.
+    """
+    auth_header = request.headers.get('Authorization')
+    g.current_user = None
+    g.user_role = None
+    g.jwt_error = None
+    # Ensure public_supabase_client is initialized before use
+    if public_supabase_client is None:
+        init_supabase_clients(current_app)
+    g.supabase_user_client = public_supabase_client # Default to public client
+
+    if auth_header and auth_header.startswith('Bearer '):
+        token = auth_header.split(' ')[1]
+        try:
+            decoded_token = jwt.decode(
+                token,
+                current_app.config['SUPABASE_JWT_SECRET'],
+                algorithms=["HS256"],
+                audience="authenticated"
+            )
+            g.current_user = decoded_token.get('sub')
+            g.user_role = decoded_token.get('user_metadata', {}).get('role')
+
+            g.supabase_user_client = create_client(
+                current_app.config['SUPABASE_URL'],
+                current_app.config['SUPABASE_KEY'],
+                options={"headers": {"Authorization": f"Bearer {token}"}}
+            )
+
+        except jwt.ExpiredSignatureError:
+            g.jwt_error = "Token has expired"
+        except jwt.InvalidTokenError:
+            g.jwt_error = "Invalid token"
+        except Exception as e:
+            g.jwt_error = f"JWT processing error: {str(e)}"
+
+def login_required(f):
+    """Decorator to ensure a user is authenticated."""
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if not g.current_user:
+            return jsonify({"message": "Authentication required", "error": g.jwt_error or "No token provided"}), 401
+        return f(*args, **kwargs)
+    return decorated_function
+
+def role_required(roles):
+    """
+    Decorator to ensure the authenticated user has one of the specified roles.
+    Takes a list of allowed roles.
+    """
+    def decorator(f):
+        @wraps(f)
+        def decorated_function(*args, **kwargs):
+            if not g.current_user:
+                return jsonify({"message": "Authentication required", "error": g.jwt_error or "No token provided"}), 401
+            if g.user_role not in roles:
+                return jsonify({"message": "Permission denied", "required_roles": roles, "your_role": g.user_role}), 403
+            return f(*args, **kwargs)
+        return decorated_function
+    return decorator
