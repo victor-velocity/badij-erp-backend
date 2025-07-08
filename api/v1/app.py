@@ -18,13 +18,12 @@ app.config.from_object(Config)
 CORS(app, supports_credentials=True)
 app.url_map.strict_slashes = False 
 app.register_blueprint(app_views)
+app.before_request(load_user_from_jwt)
 
 
 # Initialize Supabase clients (will be done via init_supabase_clients)
 with app.app_context():
     init_supabase_clients(app)
-app.before_request(load_user_from_jwt)
-
 
 
 # --- Health Check Route ---
