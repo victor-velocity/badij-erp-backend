@@ -1,0 +1,190 @@
+from flask import Blueprint, request, jsonify, g
+from api.v1.auth import login_required, role_required, service_supabase_client
+from uuid import UUID
+from api.v1.views import app_views
+from pydantic import ValidationError
+import datetime
+from api.v1.services.auth_services import (
+    EmployeeCreateSchema,
+    EmployeeUpdateSchema,
+    create_auth_user_and_employee,
+    update_auth_user_role,
+    ALLOWED_ROLES # Also import ALLOWED_ROLES for checks
+)
+
+
+
+# --- helper function for UUID validation ---
+def is_valid_uuid(uuid_string):
+    try:
+        UUID(uuid_string)
+        return True
+    except ValueError:
+        return False
+    
+
+@app_views.route('/employees', methods=['GET'])
+@login_required
+@role_required(['super_admin', 'hr_manager', 'manager', 'user', None])
+def get_employeee():
+    """
+    Get a list of employees.
+    RLS policies in supabase will automaticallly filter results based on the user's role.
+    - Super Admin, HR Manager: See all employees.
+    - Manager: See employees in their department.
+    - Employee (User): See only their own record.
+    - Other users: See basic employee infor (if policy allows).
+    """
+    try:
+        response = g.supabase_user_client.from_('employees').select('*').execute()
+        if response.data:
+            return jsonify(response.data), 200
+        else:
+            return jsonify({"message": "No employees found"}), 404
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+    
+
+@app_views.route('/employees/<uuid:employee_id>', methods=['GET'])
+@login_required
+@role_required(['super_admin', 'hr_manager', 'manager', 'user'])
+def get_employee(employee_id):
+    """
+    Get a single employee by ID.
+    RLS policies will ensure only authorized users can view the specific employee.
+    """
+    if not is_valid_uuid(str(employee_id)):
+        return jsonify({"error": "Invalid employee ID format"}), 400
+    try:
+        response = g.supabase_user_client.from_('employees').select('*').eq('id', str(employee_id)).execute()
+        if response.date:
+            return jsonify(response.data[0]), 200
+        else:
+            return jsonify({"error": "Employee not found"}), 404
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app_views.route('/employees/', methods=['POST'])
+@login_required
+@role_required(['super_admin', 'hr_manager'])
+async def create_employee():
+    """
+    Create a new employee record.
+    Only accessible by Super Admin and HR Manager.
+    """
+    data = request.json
+    if not data:
+        return jsonify({"error": "No data provided, request body must be JSON"}), 400
+    try:
+        employee_data = EmployeeCreateSchema(**data)
+        
+        if g.user_role == 'hr_manager' and employee_data.intial_role == 'super_admin':
+            return jsonify({"error": "HR Manager cannot create Super Admin users"}), 403
+        
+        result = await create_auth_user_and_employee(employee_data, service_supabase_client)
+        return jsonify(result), 201
+
+    except ValidationError as e:
+        # catch pydantic validation errors
+        return jsonify({"error": "Validation failed", "details": e.errors()}), 400
+    except Exception as e:
+        #catch any other exceptions and return a generic error message
+        return jsonify({"error": str(e)}), 500
+    
+@app_views.route('/employees/<uuid:employee_id>', methods=['PUT'])
+@login_required
+@role_required(['super_admin', 'hr_manager', 'user'])
+async def update_employee(employee_id):
+    """
+    Update an existing employee record
+    - Super Admin, HR Manager: Can update any employee and their system role.
+    - Employee (User): Can update their own limited fileds (enforced by RLS WITH CHECK)
+    Inpt validation handled by Pydantic.
+    """
+    if not is_valid_uuid(str(employee_id)):
+        return jsonify({"error": "Invalid employee ID formate"}), 400
+    try:
+        update_data = EmployeeUpdateSchema(**request.json)
+
+        employee_table_data = update_data.model_dump(excluede_unset=True, exclud={'role'})
+        new_role = update_data.role
+
+        if g.user_role in ['super_admin', 'hr_manager']:
+            if g.user_role == 'hr_manager' and new_role == 'super_admin':
+                return jsonify({"Error": "HR Managers cannot promote users to Super Admin"}), 403
+          
+            employee_lookup_response = service_supabase_client.from_('employees').select('user_id').eq('id', str(employee_id)).execute()
+            linked_user_id = None
+            if employee_lookup_response.data and employee_lookup_response.data[0] and employee_lookup_response.data[0]['user_id']:
+                linked_user_id = employee_lookup_response.data[0]['user_id']
+
+            if linked_user_id:
+                # Update the user's metadata (role) in Supabase Auth via service
+                success = await update_auth_user_role(linked_user_id, new_role, service_supabase_client)
+                if not success:
+                    return jsonify({"error": "Failed to update user role in Supabase Auth."}), 500
+            else:
+                print(f"Warning: Employee {employee_id} has no linked user_id for role update.")
+
+            # Update the employee record in public.employees
+            response = service_supabase_client.from_('employees').update(employee_table_data).eq('id', str(employee_id)).execute()
+
+        elif g.user_role == 'user':
+            if new_role: # Prevent users from trying to change their own role
+                return jsonify({"error": "Users are not allowed to change their own role."}), 403
+            
+            employee_lookup_response = g.supabase_user_client.from_('employees').select('id').eq('user_id', g.current_user).execute()
+            if not employee_lookup_response.data or not employee_lookup_response.data[0]:
+                return jsonify({"message": "Employee record not found for current user."}), 403
+            actual_employee_id_for_user = employee_lookup_response.data[0]['id']
+
+            if str(employee_id) != str(actual_employee_id_for_user):
+                 return jsonify({"message": "Permission denied: You can only update your own record."}), 403
+
+            # Use g.supabase_user_client for RLS-aware update. RLS will enforce field restrictions.
+            response = g.supabase_user_client.from_('employees').update(employee_table_data).eq('id', str(employee_id)).execute()
+        else:
+            return jsonify({"message": "Permission denied: Insufficient role for update."}), 403
+
+
+        if response.data:
+            return jsonify(response.data[0]), 200
+        else:
+            return jsonify({"error": "Failed to update employee or employee not found."}), 500
+    except ValidationError as e:
+        # Catch Pydantic validation errors
+        return jsonify({"error": "Validation failed", "details": e.errors()}), 400
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app_views.route('/employees/<uuid:employee_id>', methods=['DELETE'])
+@login_required
+@role_required(['super_admin', 'hr_manager']) # Only Super Admin and HR Manager can perform this action
+async def soft_delete_employee(employee_id): # 
+    """
+    Soft deletes an employee record by setting their employment_status to 'terminated'
+    and populating the 'deleted_at' timestamp.
+    The associated Supabase Auth user is NOT deleted.
+    Only Super Admin and HR Manager roles are allowed.
+    """
+    if not is_valid_uuid(str(employee_id)):
+        return jsonify({"error": "Invalid employee ID format."}), 400
+
+    try:
+        # Data to update for soft delete
+        update_payload = {
+            "employment_status": "terminated",
+            "deleted_at": datetime.datetime.now(datetime.timezone.utc).isoformat() # Use ISO format for TIMESTAMPTZ
+        }
+
+        # Use service_supabase_client to bypass RLS for this administrative update
+        response = service_supabase_client.from_('employees').update(update_payload).eq('id', str(employee_id)).execute()
+
+        if response.data:
+            return jsonify({"message": f"Employee {employee_id} deleted (terminated) successfully."}), 200
+        else:
+            return jsonify({"error": "Failed to soft-delete employee or employee not found."}), 500
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500

@@ -41,8 +41,9 @@ def load_user_from_jwt():
                 audience="authenticated"
             )
             g.current_user = decoded_token.get('sub')
+            print(decoded_token.get('sub'))
             g.user_role = decoded_token.get('user_metadata', {}).get('role')
-
+            print(decoded_token.get('user_metadata', {}).get('role'))
             g.supabase_user_client = create_client(
                 current_app.config['SUPABASE_URL'],
                 current_app.config['SUPABASE_KEY'],
