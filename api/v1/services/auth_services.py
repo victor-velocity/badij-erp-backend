@@ -1,9 +1,10 @@
 from typing import Optional, Dict, Any
 from uuid import UUID
-from pydantic import BaseModel, EmailStr, Field, ValidationError, validator
+from pydantic import BaseModel, EmailStr, Field, ValidationError, validator, field_validator
 from supabase import Client
-
-ALLOWED_ROLES = ['super_admin', 'hr_manager', 'manager', 'user']
+from flask import g, current_app
+from api.v1.auth import init_supabase_clients, service_supabase_client
+ALLOWED_ROLES = ['super_admin', 'hr_manager', 'manager', 'employee', 'user']
 
 class EmployeeCreateSchema(BaseModel):
     """Schema for creating a new employee and auth user."""
@@ -14,8 +15,8 @@ class EmployeeCreateSchema(BaseModel):
     first_name: str = Field(..., min_length=1)
     last_name: str = Field(..., min_length=1)
     hire_date: str = Field(..., description="Hire date in YYYY-MM-DD format.") # Use str for date, convert later if needed
-    position_id: UUID
-    department_id: UUID
+    position: str = Field(..., description="Position ID for the employee.")
+    department_id: str = Field(..., description="Department ID for the employee.")
 
     phone_number: Optional[str] = None
     address: Optional[str] = None
@@ -28,7 +29,7 @@ class EmployeeCreateSchema(BaseModel):
     employment_status: Optional[str] = 'active'
     supervisor_id: Optional[UUID] = None
 
-    @validator('initial_role')
+    @field_validator('initial_role')
     def validate_initial_role(cls, v):
         if v not in ALLOWED_ROLES:
             raise ValueError(f"Invalid role: {v}. Allowed roles are: {', '.join(ALLOWED_ROLES)}")
@@ -49,7 +50,7 @@ class EmployeeUpdateSchema(BaseModel):
     country: Optional[str] = None
     date_of_birth: Optional[str] = None
     hire_date: Optional[str] = None
-    position_id: Optional[UUID] = None
+    position: Optional[str] = None
     department_id: Optional[UUID] = None
     salary: Optional[float] = Field(None, ge=0)
     employment_status: Optional[str] = None
@@ -58,15 +59,14 @@ class EmployeeUpdateSchema(BaseModel):
     # Role update field (only for HR/Super Admin)
     role: Optional[str] = Field(None, description="New system role for the user.")
 
-    @validator('role')
+    @field_validator('role')
     def validate_role(cls, v):
         if v is not None and v not in ALLOWED_ROLES:
             raise ValueError(f"Invalid role: '{v}'. Must be one of {', '.join(ALLOWED_ROLES)}")
         return v
 
-async def create_auth_user_and_employee(
+def create_auth_user_and_employee(
     data: EmployeeCreateSchema,
-    service_supabase_client: Client
 ) -> Dict[str, Any]:
     """
     Creates a Supabase Auth user and a linked employee record.
@@ -75,26 +75,32 @@ async def create_auth_user_and_employee(
     new_user_id = None
     try:
         # 1. Create user in Supabase Auth
-        auth_response = service_supabase_client.auth.admin.create_user(
-            email=data.email,
-            password=data.password,
-            email_confirm=True,
-            user_metadata={"role": data.initial_role}
+        auth_response = g.service_supabase_client.auth.admin.create_user(
+          {  
+            "email":data.email,
+            "password":data.password,
+            "email_confirm":True,
+            "app_metadata": {
+                "role": data.initial_role
+            }
+        }
         )
 
         if not auth_response.user:
             raise Exception(f"Failed to create Supabase Auth user: {auth_response.error}")
-
+        print(f"Supabase Auth user created: {auth_response.user.email}")
         new_user_id = auth_response.user.id
         print(f"Supabase Auth user created with ID: {new_user_id} and role: {data.initial_role}")
+
 
         # 2. Prepare employee data, linking to the new Supabase Auth user
         employee_data = data.model_dump(exclude={'email', 'password', 'initial_role'})
         employee_data['user_id'] = new_user_id
-        employee_data['email'] = data.email # Ensure email from auth is used
+        employee_data['email'] = data.email
+
 
         # 3. Insert employee record into public.employees table
-        employee_insert_response = service_supabase_client.from_('employees').insert(employee_data).execute()
+        employee_insert_response = g.supabase_user_client.from_('employees').insert(employee_data).execute()
 
         if not employee_insert_response.data:
             raise Exception(f"Failed to create employee record: {employee_insert_response.error}")
@@ -109,14 +115,16 @@ async def create_auth_user_and_employee(
     except Exception as e:
         # If employee record creation fails, attempt to delete the Auth user
         if new_user_id:
+            print(new_user_id)
             try:
-                service_supabase_client.auth.admin.delete_user(new_user_id)
-                print(f"Auth user {new_user_id} deleted due to employee record creation failure.")
+                g.service_supabase_client.auth.admin.delete_user(new_user_id)
+                print(f"Auth user {new_user_id} deleted due to employee record creation failure.", e)
             except Exception as delete_error:
                 print(f"Failed to delete Auth user {new_user_id} during rollback: {delete_error}")
         raise e # Re-raise the original exception
 
-async def update_auth_user_role(
+
+def update_auth_user_role(
     user_id: UUID,
     new_role: str,
     service_supabase_client: Client
@@ -124,10 +132,13 @@ async def update_auth_user_role(
     """
     Updates the system role of a Supabase Auth user.
     """
+    print(f"Updating user {user_id} role to {new_role} in Supabase Auth.")
     try:
-        auth_update_response = service_supabase_client.auth.admin.update_user(
-            str(user_id), # Supabase client expects string UUID
-            user_metadata={"role": new_role}
+        auth_update_response = g.service_supabase_client.auth.admin.update_user_by_id(
+            str(user_id), 
+            {
+                "app_metadata": {"role": new_role}
+            }
         )
         if not auth_update_response.user:
             print(f"Warning: Failed to update auth user role for {user_id}. Error: {auth_update_response.error}")
@@ -137,3 +148,4 @@ async def update_auth_user_role(
     except Exception as e:
         print(f"Error updating auth user role for {user_id}: {e}")
         return False
+    

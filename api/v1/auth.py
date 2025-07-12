@@ -10,11 +10,16 @@ import os
 public_supabase_client: Client = None
 service_supabase_client: Client = None
 
+
 def init_supabase_clients(app):
     """Initializes global Supabase clients using app config."""
+    print("Initializing Supabase clients...")
     global public_supabase_client, service_supabase_client
     public_supabase_client = create_client(app.config['SUPABASE_URL'], app.config['SUPABASE_KEY'])
     service_supabase_client = create_client(app.config['SUPABASE_URL'], app.config['SUPABASE_SERVICE_KEY'])
+    print("Supabase clients initialized successfully.")
+    print(f"Public client: {public_supabase_client}")
+    print(f"Service client: {service_supabase_client}")
 
 def load_user_from_jwt():
     """
@@ -23,11 +28,12 @@ def load_user_from_jwt():
     and initializes g.supabase_user_client for RLS-aware database operations.
     """
     auth_header = request.headers.get('Authorization')
+    refresh_token = request.headers.get('X-Refresh-Token')
     g.current_user = None
     g.user_role = None
     g.jwt_error = None
     # Ensure public_supabase_client is initialized before use
-    if public_supabase_client is None:
+    if service_supabase_client is None:
         init_supabase_clients(current_app)
     g.supabase_user_client = public_supabase_client # Default to public client
 
@@ -40,22 +46,35 @@ def load_user_from_jwt():
                 algorithms=["HS256"],
                 audience="authenticated"
             )
-            g.current_user = decoded_token.get('sub')
-            print(decoded_token.get('sub'))
-            g.user_role = decoded_token.get('user_metadata', {}).get('role')
-            print(decoded_token.get('user_metadata', {}).get('role'))
+            print(f"Decoded JWT: {decoded_token.get('app_metadata', {})}") 
             g.supabase_user_client = create_client(
                 current_app.config['SUPABASE_URL'],
                 current_app.config['SUPABASE_KEY'],
-                options={"headers": {"Authorization": f"Bearer {token}"}}
+            )
+            g.service_supabase_client = create_client(
+                current_app.config['SUPABASE_URL'],
+                current_app.config['SUPABASE_SERVICE_KEY'],
             )
 
+            if not refresh_token:
+                raise ValueError("Refresh token is required for this operation")
+            g.supabase_user_client.auth.set_session(token, refresh_token)  # Set the auth token for RLS-aware operations
+            g.current_user = decoded_token['sub']  # Set the user ID from the JWT
+            g.user_role = decoded_token.get("app_metadata").get('role', 'employee')  # Default to 'user' if not set
+
+            print(f"User role fetched from DB: {g.user_role}")
+            
+
+        except ValueError as ve:
+            g.jwt_error = str(ve)
         except jwt.ExpiredSignatureError:
             g.jwt_error = "Token has expired"
         except jwt.InvalidTokenError:
             g.jwt_error = "Invalid token"
         except Exception as e:
+            print(e)
             g.jwt_error = f"JWT processing error: {str(e)}"
+
 
 def login_required(f):
     """Decorator to ensure a user is authenticated."""
@@ -77,6 +96,7 @@ def role_required(roles):
             if not g.current_user:
                 return jsonify({"message": "Authentication required", "error": g.jwt_error or "No token provided"}), 401
             if g.user_role not in roles:
+                print(f"User role {g.user_role} does not have access. Required roles: {roles}")
                 return jsonify({"message": "Permission denied", "required_roles": roles, "your_role": g.user_role}), 403
             return f(*args, **kwargs)
         return decorated_function

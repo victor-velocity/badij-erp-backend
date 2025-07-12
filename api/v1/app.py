@@ -32,6 +32,7 @@ def health_check():
     """Basic health check endpoint."""
     return jsonify({"status": "ok", "message": "Service is running!"}), 200
 
+
 @app.errorhandler(404)
 def not_found(error):
     return jsonify({"error": "Not found"}), 404
