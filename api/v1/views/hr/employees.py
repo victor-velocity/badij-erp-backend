@@ -121,7 +121,7 @@ def update_employee(employee_id):
     if not is_valid_uuid(str(employee_id)):
         return jsonify({"error": "Invalid employee ID formate"}), 400
     try:
-        update_data = EmployeeUpdateSchema(**request.json)
+        update_data = EmployeeUpdateSchema(**request.json, updated_at=datetime.datetime.now(datetime.timezone.utc).isoformat())
 
         employee_table_data = update_data.model_dump(exclude_unset=True, exclude={'role'})
         new_role = update_data.role
@@ -196,7 +196,8 @@ def soft_delete_employee(employee_id): #
         update_payload = {
             "user_id": None,
             "employment_status": "terminated",
-            "deleted_at": datetime.datetime.now(datetime.timezone.utc).isoformat() # Use ISO format for TIMESTAMPTZ
+            "deleted_at": datetime.datetime.now(datetime.timezone.utc).isoformat(), # Use ISO format for TIMESTAMPTZ
+            "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat()
         }
 
         employee_user_req = g.supabase_user_client.from_('employees').select('user_id').eq('id', str(employee_id)).execute()
