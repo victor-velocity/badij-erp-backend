@@ -14,11 +14,12 @@ All endpoints are prefixed with `/employees`.
 
 ## Authentication
 
-All endpoints require authentication via a JWT in the `Authorization` header. The token must be obtained from Supabase’s authentication system (e.g., via `signInWithEmail`).
+All endpoints require authentication via a JWT in the `Authorization` header and `X-Refresh-Token`. The token must be obtained from Supabase’s authentication system (e.g., via `signInWithEmail`).
 
 - **Header Format**:
   ```
   Authorization: Bearer <jwt-token>
+  X-Refresh-Token: <refresh_token>
   ```
 - **Obtaining a JWT**:
   - Use the Supabase JavaScript SDK to sign in:
