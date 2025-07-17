@@ -1,72 +1,14 @@
 from typing import Optional, Dict, Any
 from uuid import UUID
-from pydantic import BaseModel, EmailStr, Field, ValidationError, validator, field_validator
 from supabase import Client
 from flask import g, current_app
-from api.v1.auth import init_supabase_clients, service_supabase_client
+from api.v1.services.employee_services import (EmployeeCreateSchema, PaymentCreateSchema)
+
 ALLOWED_ROLES = ['super_admin', 'hr_manager', 'manager', 'employee', 'user']
-
-class EmployeeCreateSchema(BaseModel):
-    """Schema for creating a new employee and auth user."""
-    email: EmailStr = Field(..., description="Email for the new user/employee.")
-    password: str = Field(..., min_length=8, description="Password for the new user/employee.")
-    initial_role: Optional[str] = Field(..., description="Initial role for the new user/employee.")
-
-    first_name: str = Field(..., min_length=1)
-    last_name: str = Field(..., min_length=1)
-    hire_date: str = Field(..., description="Hire date in YYYY-MM-DD format.") # Use str for date, convert later if needed
-    position: str = Field(..., description="Position ID for the employee.")
-    department_id: str = Field(..., description="Department ID for the employee.")
-
-    phone_number: Optional[str] = None
-    address: Optional[str] = None
-    city: Optional[str] = None
-    state: Optional[str] = None
-    zip_code: Optional[str] = None
-    country: Optional[str] = None
-    date_of_birth: Optional[str] = None # Use str for date, convert later if needed
-    salary: Optional[float] = Field(None, ge=0)
-    employment_status: Optional[str] = 'active'
-    supervisor_id: Optional[UUID] = None
-
-    @field_validator('initial_role')
-    def validate_initial_role(cls, v):
-        if v not in ALLOWED_ROLES:
-            raise ValueError(f"Invalid role: {v}. Allowed roles are: {', '.join(ALLOWED_ROLES)}")
-        return v
-    
-
-class EmployeeUpdateSchema(BaseModel):
-    """Schema for updating an existing employee and optionally their role."""
-    # Fields that can be updated by HR/Super Admin
-    email: Optional[EmailStr] = None
-    first_name: Optional[str] = Field(None, min_length=1)
-    last_name: Optional[str] = Field(None, min_length=1)
-    phone_number: Optional[str] = None
-    address: Optional[str] = None
-    city: Optional[str] = None
-    state: Optional[str] = None
-    zip_code: Optional[str] = None
-    country: Optional[str] = None
-    date_of_birth: Optional[str] = None
-    hire_date: Optional[str] = None
-    position: Optional[str] = None
-    department_id: Optional[UUID] = None
-    salary: Optional[float] = Field(None, ge=0)
-    employment_status: Optional[str] = None
-    supervisor_id: Optional[UUID] = None
-
-    # Role update field (only for HR/Super Admin)
-    role: Optional[str] = Field(None, description="New system role for the user.")
-
-    @field_validator('role')
-    def validate_role(cls, v):
-        if v is not None and v not in ALLOWED_ROLES:
-            raise ValueError(f"Invalid role: '{v}'. Must be one of {', '.join(ALLOWED_ROLES)}")
-        return v
+ 
 
 def create_auth_user_and_employee(
-    data: EmployeeCreateSchema,
+    data: dict,
 ) -> Dict[str, Any]:
     """
     Creates a Supabase Auth user and a linked employee record.
@@ -77,39 +19,56 @@ def create_auth_user_and_employee(
         # 1. Create user in Supabase Auth
         auth_response = g.service_supabase_client.auth.admin.create_user(
           {  
-            "email":data.email,
-            "password":data.password,
+            "email": data['email'],
+            "password":data['password'],
             "email_confirm":True,
             "app_metadata": {
-                "role": data.initial_role
+                "role": data['initial_role']
             }
-        }
-        )
+        })
 
         if not auth_response.user:
             raise Exception(f"Failed to create Supabase Auth user: {auth_response.error}")
         print(f"Supabase Auth user created: {auth_response.user.email}")
+
         new_user_id = auth_response.user.id
-        print(f"Supabase Auth user created with ID: {new_user_id} and role: {data.initial_role}")
+        print(f"Supabase Auth user created with ID: {new_user_id} and role: {data['initial_role']}")
 
-
+        
         # 2. Prepare employee data, linking to the new Supabase Auth user
-        employee_data = data.model_dump(exclude={'email', 'password', 'initial_role'})
+        validated_employee_data = EmployeeCreateSchema(**data)
+        employee_data = validated_employee_data.model_dump(exclude={'email', 'password', 'initial_role'})
+        print(f"Employee data prepared for insertion: {employee_data}")
         employee_data['user_id'] = new_user_id
-        employee_data['email'] = data.email
+        employee_data['email'] = data['email']
 
 
         # 3. Insert employee record into public.employees table
         employee_insert_response = g.supabase_user_client.from_('employees').insert(employee_data).execute()
-
+       
         if not employee_insert_response.data:
             raise Exception(f"Failed to create employee record: {employee_insert_response.error}")
+        
+        payment_data = PaymentCreateSchema(
+            employee_id=str(employee_insert_response.data[0]['id']),
+            salary=float(data.get('salary', 0)),
+            compensation=float(data.get('compensation', 0)),
+            incentive=float(data.get('incentive', 0)),
+            bonus=float(data.get('bonus', 0)),
+            bank_account_number=data.get('bank_account_number'),
+            bank_name=data.get('bank_name'),
+            account_name=data.get('account_name')
+        )
+
+        # 4. Insert payment record into public.payments table
+        payment_response = g.service_supabase_client.from_('payments').insert(payment_data.model_dump()).execute()
 
         return {
             "message": "Employee and Supabase Auth user created successfully.",
             "employee": employee_insert_response.data[0],
+            "payment": payment_response.data[0],
             "auth_user_id": new_user_id,
-            "assigned_role": data.initial_role
+            "assigned_role": data['initial_role']
         }
 
     except Exception as e:

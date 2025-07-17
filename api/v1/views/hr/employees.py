@@ -5,13 +5,16 @@ from api.v1.views import app_views
 from pydantic import ValidationError
 import datetime
 from api.v1.services.auth_services import (
-    EmployeeCreateSchema,
-    EmployeeUpdateSchema,
     create_auth_user_and_employee,
     update_auth_user_role,
-    ALLOWED_ROLES # Also import ALLOWED_ROLES for checks
 )
-
+from api.v1.services.employee_services import (
+    EmployeeCreateSchema,
+    EmployeeUpdateSchema,
+    PaymentCreateSchema,
+    PaymentUpdateSchema,
+    ALLOWED_ROLES,
+)
 
 
 # --- helper function for UUID validation ---
@@ -36,16 +39,10 @@ def get_employeee():
     - Other users: See basic employee infor (if policy allows).
     """
     try:
-        response = None
-        if g.user_role == 'super_admin' or g.user_role == 'hr_manager':
-            # Super Admin and Hr_manager can see all employees
-            response = g.supabase_user_client.from_('employees').select('*').execute()
-        elif g.user_role == 'user':
-            response = g.supabase_user_client.from_('employees').select('*').eq('user_id', g.current_user).execute()
+        response = g.supabase_user_client.from_('employees').select('*').is_('deleted_at', 'null').execute()
         if response.data:
             return jsonify(response.data), 200
-        else:
-            return jsonify({"message": "No employees found"}), 404
+        return jsonify({"message": "No employees found"}), 404
     except Exception as e:
         print(f"Error fetching employees: {str(e)}")
         return jsonify({"error": str(e)}), 500
@@ -65,8 +62,7 @@ def get_employee(employee_id):
         response = g.supabase_user_client.from_('employees').select('*').eq('id', str(employee_id)).execute()
         if response.data:
             return jsonify(response.data[0]), 200
-        else:
-            return jsonify({"error": "Employee not found"}), 404
+        return jsonify({"error": "Employee not found"}), 404
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -84,14 +80,13 @@ def create_employee():
     if not data:
         return jsonify({"error": "No data provided, request body must be JSON"}), 400
     try:
-        employee_data = EmployeeCreateSchema(**data)
-        print("User role:", employee_data)
-        
-        if g.user_role == 'hr_manager' and employee_data.intial_role == 'super_admin':
+        if g.user_role == 'hr_manager' and data.intial_role == 'super_admin':
             return jsonify({"error": "HR Manager cannot create Super Admin users"}), 403
         
-        result = create_auth_user_and_employee(employee_data)
-        return jsonify(result), 201
+        response = create_auth_user_and_employee(data)
+        print(f"Employee created with response: {response}")      
+
+        return jsonify(response), 201
 
     except ValueError as ve:
         # catch pydantic validation errors
@@ -120,9 +115,11 @@ def update_employee(employee_id):
     """
     if not is_valid_uuid(str(employee_id)):
         return jsonify({"error": "Invalid employee ID formate"}), 400
+    data = request.json
+    if not data:
+        return jsonify({"error": "No data provided, request body must be JSON"}), 400
     try:
-        update_data = EmployeeUpdateSchema(**request.json, updated_at=datetime.datetime.now(datetime.timezone.utc).isoformat())
-
+        update_data = EmployeeUpdateSchema(**data)
         employee_table_data = update_data.model_dump(exclude_unset=True, exclude={'role'})
         new_role = update_data.role
         print('User new role: ', new_role, update_data)
@@ -219,3 +216,41 @@ def soft_delete_employee(employee_id): #
     except Exception as e:
         print(f"Error soft-deleting employee {employee_id}: {str(e)}")
         return jsonify({"error": "Internal Error"}), 500
+
+# Payment Endpoints
+@app_views.route('/payments/<uuid:employee_id>', methods=['GET'])
+@login_required
+@role_required(['super_admin', 'hr_manager', 'user'])
+async def get_payment(employee_id):
+    if not is_valid_uuid(str(employee_id)):
+        return jsonify({"error": "Invalid employee ID format"}), 400
+    try:
+        if g.user_role == 'user':
+            employee_response = g.supabase_user_client.from_('employees').select('id').eq('user_id', g.current_user).is_('deleted_at', 'null').execute()
+            if not employee_response.data or str(employee_response.data[0]['id']) != str(employee_id):
+                return jsonify({"error": "Permission denied: You can only view your own payment"}), 403
+        response = g.supabase_user_client.from_('payments').select('*').eq('employee_id', str(employee_id)).is_('deleted_at', 'null').execute()
+        if response.data:
+            return jsonify(response.data[0]), 200
+        return jsonify({"error": "Payment record not found"}), 404
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app_views.route('/payments/<uuid:employee_id>', methods=['PUT'])
+@login_required
+@role_required(['super_admin', 'hr_manager'])
+async def update_payment(employee_id):
+    if not is_valid_uuid(str(employee_id)):
+        return jsonify({"error": "Invalid employee ID format"}), 400
+    try:
+        update_data = PaymentUpdateSchema(**request.get_json())
+        update_payload = update_data.model_dump(exclude_unset=True)
+        response = service_supabase_client.from_('payments').update(update_payload).eq('employee_id', str(employee_id)).is_('deleted_at', 'null').execute()
+        if response.data:
+            return jsonify(response.data[0]), 200
+        return jsonify({"error": "Payment record not found"}), 404
+    except ValidationError as e:
+        return jsonify({"error": "Validation failed", "details": e.errors()}), 400
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
