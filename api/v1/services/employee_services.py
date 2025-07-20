@@ -41,9 +41,6 @@ class EmployeeCreateSchema(BaseModel):
         if v not in ALLOWED_ROLES:
             raise ValueError(f"Invalid role: {v}. Allowed roles are: {', '.join(ALLOWED_ROLES)}")
         return v
-    
-    class Config:
-        extra = "forbid"
 
 class EmployeeUpdateSchema(BaseModel):
     first_name: Optional[str] = None
@@ -79,9 +76,6 @@ class EmployeeUpdateSchema(BaseModel):
             raise ValueError(f"Invalid role: '{v}'. Must be one of {', '.join(ALLOWED_ROLES)}")
         return v
 
-    class Config:
-        extra = "forbid"
-
     
 class PaymentCreateSchema(BaseModel):
     employee_id: str
@@ -93,8 +87,7 @@ class PaymentCreateSchema(BaseModel):
     bank_name: Optional[str] = None
     account_name: Optional[str] = None
 
-    class Config:
-        extra = "forbid"
+    
 
 class PaymentUpdateSchema(BaseModel):
     salary: Optional[float] = Field(None, ge=0)
@@ -105,5 +98,3 @@ class PaymentUpdateSchema(BaseModel):
     bank_name: Optional[str] = None
     account_name: Optional[str] = None
 
-    class Config:
-        extra = "forbid"

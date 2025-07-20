@@ -80,7 +80,7 @@ def create_employee():
     if not data:
         return jsonify({"error": "No data provided, request body must be JSON"}), 400
     try:
-        if g.user_role == 'hr_manager' and data.intial_role == 'super_admin':
+        if g.user_role == 'hr_manager' and data.initial_role == 'super_admin':
             return jsonify({"error": "HR Manager cannot create Super Admin users"}), 403
         
         response = create_auth_user_and_employee(data)
