@@ -16,10 +16,9 @@ def is_valid_uuid(uuid_string):
 
 
 # Task Endpoints
-@app_views.route('/tasks', methods=['GET', 'OPTIONS'])
+@app_views.route('/tasks', methods=['GET'])
 @login_required
 @role_required(['super_admin', 'hr_manager', 'manager', 'user'])
-@cross_origin(supports_credentials=True)
 def get_tasks():
     if request.method == 'OPTIONS':
         return '', 200
