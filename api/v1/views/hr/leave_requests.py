@@ -137,7 +137,7 @@ def update_leave_request(request_id):
 
         if update_data.status in ['approved', 'rejected']:
             # Record approver
-            
+            print("Current user:", g.current_user)
             employee_response = g.supabase_user_client.from_('employees').select('id').eq('user_id', g.current_user).execute()
             if not employee_response.data:
                 return jsonify({"error": "No employee record found for approver"}), 403
@@ -150,11 +150,11 @@ def update_leave_request(request_id):
                     return jsonify({"error": "Leave request not found"}), 404
                 request_data = request_response.data[0]
                 delta = (date.fromisoformat(request_data['end_date']) - date.fromisoformat(request_data['start_date'])).days + 1
-                employee_response = service_supabase_client.from_('employees').select('leave_balance').eq('id', request_data['employee_id']).execute()
+                employee_response = g.supabase_user_client.from_('employees').select('leave_balance').eq('id', request_data['employee_id']).execute()
                 if not employee_response.data or employee_response.data[0]['leave_balance'] < delta:
                     return jsonify({"error": "Insufficient leave balance"}), 400
                 new_balance = {"leave_balance": employee_response.data[0]['leave_balance'] - delta}
-                service_supabase_client.from_('employees').update(new_balance).eq('id', request_data['employee_id']).execute()
+                g.supabase_user_client.from_('employees').update(new_balance).eq('id', request_data['employee_id']).execute()
 
         response = g.supabase_user_client.from_('leave_requests').update(update_payload).eq('id', str(request_id)).execute()
         if response.data:
@@ -175,7 +175,7 @@ def delete_leave_request(request_id):
     if not is_valid_uuid(str(request_id)):
         return jsonify({"error": "Invalid request ID format"}), 400
     try:
-        response = service_supabase_client.from_('leave_requests').delete().eq('id', str(request_id)).execute()
+        response = g.supabase_user_client.from_('leave_requests').delete().eq('id', str(request_id)).execute()
         if response.data:
             return jsonify({"message": f"Leave request {request_id} deleted successfully"}), 200
         return jsonify({"error": "Leave request not found"}), 404
@@ -194,7 +194,7 @@ def update_leave_balance(employee_id):
     try:
         update_data = LeaveBalanceUpdateSchema(**request.json)
         update_payload = update_data.model_dump()
-        response = service_supabase_client.from_('employees').update(update_payload).eq('id', str(employee_id)).execute()
+        response = g.supabase_user_client.from_('employees').update(update_payload).eq('id', str(employee_id)).execute()
         if response.data:
             return jsonify(response.data[0]), 200
         return jsonify({"error": "Employee not found"}), 404
