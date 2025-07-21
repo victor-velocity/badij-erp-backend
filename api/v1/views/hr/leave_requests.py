@@ -33,7 +33,9 @@ def get_leave_requests():
     - user: Their own requests.
     """
     try:
-        response = g.supabase_user_client.from_('leave_requests').select('*').execute()
+        response = g.supabase_user_client.from_('leave_requests').select(
+            '*, employee:employee_id(first_name, last_name, email), approver:approved_by(first_name, last_name, email)'
+        ).execute()
         if response.data:
             return jsonify(response.data), 200
         return jsonify({"message": "No leave requests found"}), 404
@@ -50,7 +52,9 @@ def get_leave_request(request_id):
     if not is_valid_uuid(str(request_id)):
         return jsonify({"error": "Invalid request ID format"}), 400
     try:
-        response = g.supabase_user_client.from_('leave_requests').select('*').eq('id', str(request_id)).execute()
+        response = g.supabase_user_client.from_('leave_requests').select(
+            '*, employee:employee_id(first_name, last_name, email), approver:approved_by(first_name, last_name, email)'
+        ).execute()
         if response.data:
             return jsonify(response.data[0]), 200
         return jsonify({"error": "Leave request not found"}), 404

@@ -39,7 +39,7 @@ def get_employeee():
     - Other users: See basic employee infor (if policy allows).
     """
     try:
-        response = g.supabase_user_client.from_('employees').select('*').is_('deleted_at', 'null').execute()
+        response = g.supabase_user_client.from_('employees').select('*, departments(name), shift_types(name, start_time, end_time)').is_('deleted_at', 'null').execute()
         if response.data:
             return jsonify(response.data), 200
         return jsonify({"message": "No employees found"}), 404
@@ -59,7 +59,7 @@ def get_employee(employee_id):
     if not is_valid_uuid(str(employee_id)):
         return jsonify({"error": "Invalid employee ID format"}), 400
     try:
-        response = g.supabase_user_client.from_('employees').select('*').eq('id', str(employee_id)).execute()
+        response = g.supabase_user_client.from_('employees').select('*, departments(name), shift_types(name, start_time, end_time)').eq('id', str(employee_id)).execute()
         if response.data:
             return jsonify(response.data[0]), 200
         return jsonify({"error": "Employee not found"}), 404
