@@ -3,6 +3,7 @@ from api.v1.views import app_views
 from api.v1.auth import login_required, role_required
 from uuid import UUID
 from pydantic import ValidationError
+from flask_cors import cross_origin
 from api.v1.services.task_services import TaskCreateSchema, TaskUpdateSchema
 
 # --- helper function for UUID validation ---
@@ -15,12 +16,17 @@ def is_valid_uuid(uuid_string):
 
 
 # Task Endpoints
-@app_views.route('/tasks', methods=['GET'])
+@app_views.route('/tasks', methods=['GET', 'OPTIONS'])
 @login_required
 @role_required(['super_admin', 'hr_manager', 'manager', 'user'])
+@cross_origin(supports_credentials=True)
 def get_tasks():
+    if request.method == 'OPTIONS':
+        return '', 200
     try:
-        response = g.supabase_user_client.from_('tasks').select('*').neq('status', 'Cancelled').execute()
+        response = g.supabase_user_client.from_('tasks').select(
+            '*, assigned_to:assigned_to(first_name, last_name, email), created_by:created_by(first_name, last_name, email)'
+        ).neq('status', 'Cancelled').execute()
         if response.data:
             return jsonify(response.data), 200
         return jsonify({"message": "No tasks found"}), 404
@@ -34,7 +40,10 @@ def get_task(task_id):
     if not is_valid_uuid(str(task_id)):
         return jsonify({"error": "Invalid task ID format"}), 400
     try:
-        response = g.supabase_user_client.from_('tasks').select('*').eq('id', str(task_id)).neq('status', 'Cancelled').execute()
+        response = g.supabase_user_client.from_('tasks').select(
+            '*, assigned_to:assigned_to(first_name, last_name, email), created_by:created_by(first_name, last_name, email)'
+        ).neq('status', 'Cancelled').execute()
+
         if response.data:
             return jsonify(response.data[0]), 200
         return jsonify({"error": "Task not found"}), 404

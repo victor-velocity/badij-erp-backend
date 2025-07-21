@@ -19,7 +19,6 @@ def is_valid_uuid(uuid_string):
     except ValueError:
         return False
 
-# Existing employee endpoints...
 
 # Leave Request Endpoints
 @app_views.route('/leave_requests', methods=['GET'])
@@ -115,6 +114,7 @@ def create_leave_request():
         return jsonify({"error": "Validation failed", "details": e.errors()}), 400
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
 
 @app_views.route('/leave_requests/<uuid:request_id>', methods=['PUT'])
 @login_required
