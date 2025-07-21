@@ -20,8 +20,6 @@ def is_valid_uuid(uuid_string):
 @login_required
 @role_required(['super_admin', 'hr_manager', 'manager', 'user'])
 def get_tasks():
-    if request.method == 'OPTIONS':
-        return '', 200
     try:
         response = g.supabase_user_client.from_('tasks').select(
             '*, assigned_to:assigned_to(first_name, last_name, email), created_by:created_by(first_name, last_name, email)'

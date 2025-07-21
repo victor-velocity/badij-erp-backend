@@ -137,6 +137,7 @@ def update_leave_request(request_id):
 
         if update_data.status in ['approved', 'rejected']:
             # Record approver
+            
             employee_response = g.supabase_user_client.from_('employees').select('id').eq('user_id', g.current_user).execute()
             if not employee_response.data:
                 return jsonify({"error": "No employee record found for approver"}), 403
