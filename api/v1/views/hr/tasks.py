@@ -78,7 +78,7 @@ def create_task():
         task_payload = {
             "title": task_data.title,
             "description": task_data.description,
-            "start_date": task_data.start_date.isoformat(),
+            "start_date": task_data.start_date,
             "end_date": task_data.end_date.isoformat(),
             "attachment_urls": task_data.attachment_urls or [],
             "assigned_to": task_data.assigned_to,
