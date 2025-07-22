@@ -80,7 +80,6 @@ def create_task():
             "description": task_data.description,
             "start_date": task_data.start_date.isoformat(),
             "end_date": task_data.end_date.isoformat(),
-            "due_date": task_data.due_date.isoformat(),
             "attachment_urls": task_data.attachment_urls or [],
             "assigned_to": task_data.assigned_to,
             "created_by": creator_response.data[0]['id'],
