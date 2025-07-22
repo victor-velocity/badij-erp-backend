@@ -22,7 +22,7 @@ def is_valid_uuid(uuid_string):
 def get_tasks():
     try:
         response = g.supabase_user_client.from_('tasks').select(
-            '*, assigned_to:assigned_to(first_name, last_name, email), created_by:created_by(first_name, last_name, email)'
+            '*, assigned_to:assigned_to(id, first_name, last_name, email), created_by:created_by(id, first_name, last_name, email)'
         ).neq('status', 'Cancelled').execute()
         if response.data:
             return jsonify(response.data), 200
