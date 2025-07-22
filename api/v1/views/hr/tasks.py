@@ -129,11 +129,6 @@ def update_task(task_id):
             if leave_check.data:
                 return jsonify({"error": "Updated task conflicts with approved leave"}), 400
 
-            # Check for shift assignment conflicts
-            shift_check = g.supabase_user_client.from_('shift_assignments').select('id').eq('employee_id', assigned_to).neq('status', 'Cancelled').gte('date', start_date).lte('date', end_date).execute()
-            if shift_check.data:
-                return jsonify({"error": "Updated task conflicts with shift assignment"}), 400
-
         response = g.service_supabase_client.from_('tasks').update(update_payload).eq('id', str(task_id)).neq('status', 'Cancelled').execute()
         if response.data:
             return jsonify(response.data[0]), 200
