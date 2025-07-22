@@ -65,7 +65,7 @@ def create_task():
             return jsonify({"error": "Assigned employee not found"}), 404
 
         # Check for leave conflicts
-        leave_check = g.supabase_user_client.from_('leave_requests').select('id').eq('employee_id', task_data.assigned_to).eq('status', 'approved').gte('end_date', task_data.start_date.isoformat()).lte('start_date', task_data.end_date.isoformat()).execute()
+        leave_check = g.supabase_user_client.from_('leave_requests').select('id').eq('employee_id', task_data.assigned_to).eq('status', 'approved').gte('end_date', task_data.start_date).lte('start_date', task_data.end_date).execute()
         if leave_check.data:
             return jsonify({"error": "Task conflicts with approved leave"}), 400
 
@@ -79,7 +79,7 @@ def create_task():
             "title": task_data.title,
             "description": task_data.description,
             "start_date": task_data.start_date,
-            "end_date": task_data.end_date.isoformat(),
+            "end_date": task_data.end_date,
             "attachment_urls": task_data.attachment_urls or [],
             "assigned_to": task_data.assigned_to,
             "created_by": creator_response.data[0]['id'],
