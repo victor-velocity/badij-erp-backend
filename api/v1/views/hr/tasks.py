@@ -26,7 +26,7 @@ def get_tasks():
         ).neq('status', 'Cancelled').execute()
         if response.data:
             return jsonify(response.data), 200
-        return jsonify({"message": "No tasks found"}), 404
+        return jsonify({"message": "No tasks found"}), 200
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -69,11 +69,7 @@ def create_task():
         if leave_check.data:
             return jsonify({"error": "Task conflicts with approved leave"}), 400
 
-        # Check for shift assignment conflicts
-        shift_check = g.supabase_user_client.from_('shift_assignments').select('id').eq('employee_id', task_data.assigned_to).neq('status', 'Cancelled').gte('date', task_data.start_date.isoformat()).lte('date', task_data.end_date.isoformat()).execute()
-        if shift_check.data:
-            return jsonify({"error": "Task conflicts with shift assignment"}), 400
-
+    
         # Get creator's employee ID
         creator_response = g.supabase_user_client.from_('employees').select('id').eq('user_id', g.current_user).is_('deleted_at', 'null').execute()
         if not creator_response.data:
