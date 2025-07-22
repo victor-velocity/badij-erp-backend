@@ -16,7 +16,7 @@ def is_valid_uuid(uuid_string):
 @app_views.route('/shift_types', methods=['GET'])
 @login_required
 @role_required(['super_admin', 'hr_manager', 'manager', 'user'])
-async def get_shift_types():
+def get_shift_types():
     try:
         response = g.supabase_user_client.from_('shift_types').select('*').execute()
         if response.data:
@@ -28,7 +28,7 @@ async def get_shift_types():
 @app_views.route('/shift_types/<uuid:shift_type_id>', methods=['GET'])
 @login_required
 @role_required(['super_admin', 'hr_manager', 'manager', 'user'])
-async def get_shift_type(shift_type_id):
+def get_shift_type(shift_type_id):
     if not is_valid_uuid(str(shift_type_id)):
         return jsonify({"error": "Invalid shift type ID format"}), 400
     try:
@@ -42,7 +42,7 @@ async def get_shift_type(shift_type_id):
 @app_views.route('/shift_types', methods=['POST'])
 @login_required
 @role_required(['super_admin', 'hr_manager'])
-async def create_shift_type():
+def create_shift_type():
     data = request.get_json()
     if not data:
         return jsonify({"error": "No data provided, request body must be JSON"}), 400
@@ -58,7 +58,7 @@ async def create_shift_type():
 @app_views.route('/shift_types/<uuid:shift_type_id>', methods=['PUT'])
 @login_required
 @role_required(['super_admin', 'hr_manager'])
-async def update_shift_type(shift_type_id):
+def update_shift_type(shift_type_id):
     if not is_valid_uuid(str(shift_type_id)):
         return jsonify({"error": "Invalid shift type ID format"}), 400
     try:
@@ -76,7 +76,7 @@ async def update_shift_type(shift_type_id):
 @app_views.route('/shift_types/<uuid:shift_type_id>', methods=['DELETE'])
 @login_required
 @role_required(['super_admin', 'hr_manager'])
-async def delete_shift_type(shift_type_id):
+def delete_shift_type(shift_type_id):
     if not is_valid_uuid(str(shift_type_id)):
         return jsonify({"error": "Invalid shift type ID format"}), 400
     try:
