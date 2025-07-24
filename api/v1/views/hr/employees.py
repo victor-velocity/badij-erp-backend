@@ -39,10 +39,17 @@ def get_employeee():
     - Other users: See basic employee infor (if policy allows).
     """
     try:
-        response = g.supabase_user_client.from_('employees').select('*, departments(name), shift_types(name, start_time, end_time)').is_('deleted_at', 'null').execute()
-        if response.data:
-            return jsonify(response.data), 200
-        return jsonify({"message": "No employees found"}), 404
+        if g.user_role == 'user':
+            response = g.supabase_user_client.from_('employees').select('*, departments(name), shift_types(name, start_time, end_time)').eq('user_id', str(g.current_user)).execute()
+            if not response.data:
+                return jsonify({"message": "No employee record found for current user."}), 404
+            return jsonify(response.data[0]), 200
+        else:
+            response = g.supabase_user_client.from_('employees').select('*, departments(name), shift_types(name, start_time, end_time)').is_('deleted_at', 'null').execute()
+            if response.data:
+                return jsonify(response.data), 200
+        return jsonify({"message": "No employees found"}), 200
+    
     except Exception as e:
         print(f"Error fetching employees: {str(e)}")
         return jsonify({"error": str(e)}), 500
