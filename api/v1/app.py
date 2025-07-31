@@ -7,10 +7,12 @@ from os import getenv
 from dotenv import load_dotenv
 from api.v1.config import Config
 from api.v1.auth import load_user_from_jwt, init_supabase_clients, public_supabase_client, service_supabase_client
+import logging
 
 
 load_dotenv()  # Load environment variables from .env file
 
+logging.basicConfig(filename='app.log', level=logging.DEBUG, format='%(asctime)s - %(levelname)s %(name)s %(threadName)s - %(message)s')
 app = Flask(__name__)
 app.config.from_object(Config)
 CORS(app, supports_credentials=True)
