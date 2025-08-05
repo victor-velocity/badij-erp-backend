@@ -9,10 +9,7 @@ from api.v1.services.auth_services import (
     update_auth_user_role,
 )
 from api.v1.services.employee_services import (
-    EmployeeCreateSchema,
     EmployeeUpdateSchema,
-    PaymentCreateSchema,
-    PaymentUpdateSchema,
     ALLOWED_ROLES,
 )
 
@@ -90,9 +87,7 @@ def create_employee():
         if g.user_role == 'hr_manager' and data["initial_role"] == 'super_admin':
             return jsonify({"error": "HR Manager cannot create Super Admin users"}), 403
         
-        response = create_auth_user_and_employee(data)
-        print(f"Employee created with response: {response}")      
-
+        response = create_auth_user_and_employee(data) 
         return jsonify(response), 201
 
     except ValueError as ve:
@@ -224,40 +219,40 @@ def soft_delete_employee(employee_id): #
         print(f"Error soft-deleting employee {employee_id}: {str(e)}")
         return jsonify({"error": "Internal Error"}), 500
 
-# Payment Endpoints
-@app_views.route('/payments/<uuid:employee_id>', methods=['GET'])
-@login_required
-@role_required(['super_admin', 'hr_manager', 'user'])
-async def get_payment(employee_id):
-    if not is_valid_uuid(str(employee_id)):
-        return jsonify({"error": "Invalid employee ID format"}), 400
-    try:
-        if g.user_role == 'user':
-            employee_response = g.supabase_user_client.from_('employees').select('id').eq('user_id', g.current_user).is_('deleted_at', 'null').execute()
-            if not employee_response.data or str(employee_response.data[0]['id']) != str(employee_id):
-                return jsonify({"error": "Permission denied: You can only view your own payment"}), 403
-        response = g.supabase_user_client.from_('payments').select('*').eq('employee_id', str(employee_id)).is_('deleted_at', 'null').execute()
-        if response.data:
-            return jsonify(response.data[0]), 200
-        return jsonify({"error": "Payment record not found"}), 404
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+# # Payment Endpoints
+# @app_views.route('/payments/<uuid:employee_id>', methods=['GET'])
+# @login_required
+# @role_required(['super_admin', 'hr_manager', 'user'])
+# async def get_payment(employee_id):
+#     if not is_valid_uuid(str(employee_id)):
+#         return jsonify({"error": "Invalid employee ID format"}), 400
+#     try:
+#         if g.user_role == 'user':
+#             employee_response = g.supabase_user_client.from_('employees').select('id').eq('user_id', g.current_user).is_('deleted_at', 'null').execute()
+#             if not employee_response.data or str(employee_response.data[0]['id']) != str(employee_id):
+#                 return jsonify({"error": "Permission denied: You can only view your own payment"}), 403
+#         response = g.supabase_user_client.from_('payments').select('*').eq('employee_id', str(employee_id)).is_('deleted_at', 'null').execute()
+#         if response.data:
+#             return jsonify(response.data[0]), 200
+#         return jsonify({"error": "Payment record not found"}), 404
+#     except Exception as e:
+#         return jsonify({"error": str(e)}), 500
 
 
-@app_views.route('/payments/<uuid:employee_id>', methods=['PUT'])
-@login_required
-@role_required(['super_admin', 'hr_manager'])
-async def update_payment(employee_id):
-    if not is_valid_uuid(str(employee_id)):
-        return jsonify({"error": "Invalid employee ID format"}), 400
-    try:
-        update_data = PaymentUpdateSchema(**request.get_json())
-        update_payload = update_data.model_dump(exclude_unset=True)
-        response = service_supabase_client.from_('payments').update(update_payload).eq('employee_id', str(employee_id)).is_('deleted_at', 'null').execute()
-        if response.data:
-            return jsonify(response.data[0]), 200
-        return jsonify({"error": "Payment record not found"}), 404
-    except ValidationError as e:
-        return jsonify({"error": "Validation failed", "details": e.errors()}), 400
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+# @app_views.route('/payments/<uuid:employee_id>', methods=['PUT'])
+# @login_required
+# @role_required(['super_admin', 'hr_manager'])
+# async def update_payment(employee_id):
+#     if not is_valid_uuid(str(employee_id)):
+#         return jsonify({"error": "Invalid employee ID format"}), 400
+#     try:
+#         update_data = PaymentUpdateSchema(**request.get_json())
+#         update_payload = update_data.model_dump(exclude_unset=True)
+#         response = service_supabase_client.from_('payments').update(update_payload).eq('employee_id', str(employee_id)).is_('deleted_at', 'null').execute()
+#         if response.data:
+#             return jsonify(response.data[0]), 200
+#         return jsonify({"error": "Payment record not found"}), 404
+#     except ValidationError as e:
+#         return jsonify({"error": "Validation failed", "details": e.errors()}), 400
+#     except Exception as e:
+#         return jsonify({"error": str(e)}), 500

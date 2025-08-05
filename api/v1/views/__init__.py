@@ -7,3 +7,6 @@ from api.v1.views.hr import employees
 from api.v1.views.hr import leave_requests
 from api.v1.views.hr import shift_type
 from api.v1.views.hr import tasks
+from api.v1.views.hr import defaults
+from api.v1.views.hr import deductions
+from api.v1.views.hr import employee_payments

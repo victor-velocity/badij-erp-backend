@@ -35,6 +35,9 @@ class EmployeeCreateSchema(BaseModel):
     initial_role: Optional[str] = 'user'
     leave_balance: Optional[int] = Field(21, ge=0)
     initial_role: Optional[str]
+    bank_account_number: Optional[str] = None
+    bank_name: Optional[str] = None
+    account_name: Optional[str] = None
 
     @field_validator('initial_role')
     def validate_initial_role(cls, v):
@@ -69,32 +72,12 @@ class EmployeeUpdateSchema(BaseModel):
     document_urls: Optional[List[str]] = None
     leave_balance: Optional[int] = Field(None, ge=0)
     role: Optional[str] = None
+    bank_account_number: Optional[str] = None
+    bank_name: Optional[str] = None
+    account_name: Optional[str] = None
 
     @field_validator('role')
     def validate_role(cls, v):
         if v is not None and v not in ALLOWED_ROLES:
             raise ValueError(f"Invalid role: '{v}'. Must be one of {', '.join(ALLOWED_ROLES)}")
         return v
-
-    
-class PaymentCreateSchema(BaseModel):
-    employee_id: str
-    salary: float = Field(0, ge=0)
-    compensation: float = Field(0, ge=0)
-    incentive: float = Field(0, ge=0)
-    bonus: float = Field(0, ge=0)
-    bank_account_number: Optional[str] = None
-    bank_name: Optional[str] = None
-    account_name: Optional[str] = None
-
-    
-
-class PaymentUpdateSchema(BaseModel):
-    salary: Optional[float] = Field(None, ge=0)
-    compensation: Optional[float] = Field(None, ge=0)
-    incentive: Optional[float] = Field(None, ge=0)
-    bonus: Optional[float] = Field(None, ge=0)
-    bank_account_number: Optional[str] = None
-    bank_name: Optional[str] = None
-    account_name: Optional[str] = None
-

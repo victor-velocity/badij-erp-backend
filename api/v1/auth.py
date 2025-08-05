@@ -60,6 +60,7 @@ def load_user_from_jwt():
                 raise ValueError("Refresh token is required for this operation")
             g.supabase_user_client.auth.set_session(token, refresh_token)  # Set the auth token for RLS-aware operations
             g.current_user = decoded_token['sub']  
+            print("current_user: ", g.current_user)
             g.user_role = decoded_token.get("app_metadata").get('role', 'employee')  
             
             print(f"User role fetched from DB: {g.user_role}")
