@@ -40,8 +40,6 @@ def create_employee_payment(employee_id: str):
     """create payment for employees at any given month."""
     
     try:
-        print("Here now noe")
-        print("Here now")
         employee_check = g.supabase_user_client.from_('employees').select('id').eq('id', employee_id).is_('deleted_at', 'null').execute()
         if not employee_check.data:
             return jsonify({"error": "Employee Not found or Not Active"}), 204

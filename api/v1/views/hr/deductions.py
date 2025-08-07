@@ -20,7 +20,7 @@ def get_deductions(employee_id):
             user_employee_id = g.supabase_user_client.from_('employees').select('id').eq('user_id', g.current_user).execute()
             if not user_employee_id.data or user_employee_id.data[0]['id'] != employee_id:
                 return jsonify({"error": "Unauthorized access to another employee's information"}), 403
-        response = g.supabase_user_client.from_('deductions').select('id, employee:employee_id(first_name, last_name), pardoned_fee, status, reason default_charge:default_charge_id(id, charge_name, description, penalty_fee)').eq('employee_id', employee_id).execute()
+        response = g.supabase_user_client.from_('deductions').select('id, employee:employee_id(first_name, last_name), pardoned_fee, status, reason, instances, default_charge:default_charge_id(id, charge_name, description, penalty_fee)').eq('employee_id', employee_id).execute()
         if response.data:
             return jsonify(response.data), 200
         return jsonify({"message": "No deductions found for this employee"}), 204
