@@ -33,7 +33,7 @@ def get_leave_requests():
     """
     try:
         response = g.supabase_user_client.from_('leave_requests').select(
-            '*, employee:employee_id(first_name, last_name, email), approver:approved_by(first_name, last_name, email)'
+            '*, employee:employee_id(first_name, avatar_url, last_name, email), approver:approved_by(first_name, last_name, email)'
         ).execute()
         if response.data:
             return jsonify(response.data), 200
@@ -52,7 +52,7 @@ def get_leave_request(request_id):
         return jsonify({"error": "Invalid request ID format"}), 400
     try:
         response = g.supabase_user_client.from_('leave_requests').select(
-            '*, employee:employee_id(first_name, last_name, email), approver:approved_by(first_name, last_name, email)'
+            '*, employee:employee_id(first_name, last_name, avatar_url, email), approver:approved_by(first_name, last_name, email)'
         ).execute()
         if response.data:
             return jsonify(response.data[0]), 200
