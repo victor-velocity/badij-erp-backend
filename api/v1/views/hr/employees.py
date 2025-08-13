@@ -4,6 +4,10 @@ from uuid import UUID
 from api.v1.views import app_views
 from pydantic import ValidationError
 import datetime
+from api.v1.services.document_services import (
+    create_employee_document,
+    EmployeeDocumentUpdateSchema
+)
 from api.v1.services.auth_services import (
     create_auth_user_and_employee,
     update_auth_user_role,
@@ -37,12 +41,12 @@ def get_employeee():
     """
     try:
         if g.user_role == 'user':
-            response = g.supabase_user_client.from_('employees').select('*, departments(name), shift_types(name, start_time, end_time)').eq('user_id', str(g.current_user)).execute()
+            response = g.supabase_user_client.from_('employees').select('*, departments(name), shift_types(name, start_time, end_time), employee_documents!employee_documents_employee_id_fkey(name, url, type)').eq('user_id', str(g.current_user)).execute()
             if not response.data:
                 return jsonify({"message": "No employee record found for current user."}), 404
             return jsonify(response.data[0]), 200
         else:
-            response = g.supabase_user_client.from_('employees').select('*, departments(name), shift_types(name, start_time, end_time)').is_('deleted_at', 'null').execute()
+            response = g.supabase_user_client.from_('employees').select('*, departments(name), shift_types(name, start_time, end_time), employee_documents!employee_documents_employee_id_fkey(name, url, type)').is_('deleted_at', 'null').execute()
             if response.data:
                 return jsonify(response.data), 200
         return jsonify({"message": "No employees found"}), 200
@@ -87,8 +91,14 @@ def create_employee():
         if g.user_role == 'hr_manager' and data["initial_role"] == 'super_admin':
             return jsonify({"error": "HR Manager cannot create Super Admin users"}), 403
         
-        response = create_auth_user_and_employee(data) 
-        return jsonify(response), 201
+        response = create_auth_user_and_employee(data)
+        employee_id = response.get('employee')['id']
+        documents = data.get('documents', [])
+        processed_documents = []
+        if documents and len(documents) > 0:
+            processed_documents = create_employee_document(documents, employee_id)
+
+        return jsonify(**response, documents=processed_documents), 201
 
     except ValueError as ve:
         # catch pydantic validation errors
@@ -180,7 +190,7 @@ def update_employee(employee_id):
 @app_views.route('/employees/<uuid:employee_id>', methods=['DELETE'])
 @login_required
 @role_required(['super_admin', 'hr_manager']) # Only Super Admin and HR Manager can perform this action
-def soft_delete_employee(employee_id): # 
+def soft_delete_employee(employee_id):
     """
     Soft deletes an employee record by setting their employment_status to 'terminated'
     and populating the 'deleted_at' timestamp.
@@ -219,40 +229,66 @@ def soft_delete_employee(employee_id): #
         print(f"Error soft-deleting employee {employee_id}: {str(e)}")
         return jsonify({"error": "Internal Error"}), 500
 
-# # Payment Endpoints
-# @app_views.route('/payments/<uuid:employee_id>', methods=['GET'])
-# @login_required
-# @role_required(['super_admin', 'hr_manager', 'user'])
-# async def get_payment(employee_id):
-#     if not is_valid_uuid(str(employee_id)):
-#         return jsonify({"error": "Invalid employee ID format"}), 400
-#     try:
-#         if g.user_role == 'user':
-#             employee_response = g.supabase_user_client.from_('employees').select('id').eq('user_id', g.current_user).is_('deleted_at', 'null').execute()
-#             if not employee_response.data or str(employee_response.data[0]['id']) != str(employee_id):
-#                 return jsonify({"error": "Permission denied: You can only view your own payment"}), 403
-#         response = g.supabase_user_client.from_('payments').select('*').eq('employee_id', str(employee_id)).is_('deleted_at', 'null').execute()
-#         if response.data:
-#             return jsonify(response.data[0]), 200
-#         return jsonify({"error": "Payment record not found"}), 404
-#     except Exception as e:
-#         return jsonify({"error": str(e)}), 500
 
+# employee documents endpoints
+@app_views.route('/employees/<uuid:employee_id>/documents', methods=['POST'])
+@login_required
+@role_required(['super_admin', 'hr_manager', 'user'])
+def create_employee_document(employee_id):
+    """
+    Creates new document(s) for a specific employee.
+    Documents in the request body must include the necessary fields and should be an array.
+    """
+    if not is_valid_uuid(str(employee_id)):
+        return jsonify({"error": "Invalid employee ID format"}), 400
 
-# @app_views.route('/payments/<uuid:employee_id>', methods=['PUT'])
-# @login_required
-# @role_required(['super_admin', 'hr_manager'])
-# async def update_payment(employee_id):
-#     if not is_valid_uuid(str(employee_id)):
-#         return jsonify({"error": "Invalid employee ID format"}), 400
-#     try:
-#         update_data = PaymentUpdateSchema(**request.get_json())
-#         update_payload = update_data.model_dump(exclude_unset=True)
-#         response = service_supabase_client.from_('payments').update(update_payload).eq('employee_id', str(employee_id)).is_('deleted_at', 'null').execute()
-#         if response.data:
-#             return jsonify(response.data[0]), 200
-#         return jsonify({"error": "Payment record not found"}), 404
-#     except ValidationError as e:
-#         return jsonify({"error": "Validation failed", "details": e.errors()}), 400
-#     except Exception as e:
-#         return jsonify({"error": str(e)}), 500
+    try:
+        
+        documents = request.json.get('documents', [])
+        if not documents:
+            return jsonify({"error": "No documents provided"}), 400
+
+        created_documents = create_employee_document(documents, employee_id)
+        return jsonify(created_documents), 201
+    except ValidationError as e:
+        return jsonify({"error": "Validation failed", "details": e.errors()}), 400
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+#update employee_document
+@app_views.route('/employee_documents/<uuid:employee_document_id>', methods=['PUT'])
+@login_required
+@role_required(['super_admin', 'hr_manager', 'user'])
+def update_employee_document(employee_document_id):
+    if not is_valid_uuid(str(employee_document_id)):
+        return jsonify({"error": "Invalid document ID format"}), 400
+
+    try:
+        document_data = EmployeeDocumentUpdateSchema(**request.get_json())
+        document_data.updated_by = str(g.current_user)
+
+        # Update the document
+        response = g.supabase_user_client.from_('employee_documents').update(document_data.model_dump()).eq('id', str(employee_document_id)).execute()
+        if response.data:
+            return jsonify(response.data[0]), 200
+        return jsonify({"error": "Failed to update document"}), 400
+    except ValidationError as e:
+        return jsonify({"error": "Validation failed", "details": e.errors()}), 400
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+#delete employee document
+@app_views.route('/employee_documents/<uuid:employee_document_id>', methods=['DELETE'])
+@login_required
+@role_required(['super_admin', 'hr_manager', 'user'])
+def delete_employee_document(employee_document_id):
+    if not is_valid_uuid(str(employee_document_id)):
+        return jsonify({"error": "Invalid document ID format"}), 400
+    try:
+        # Delete the document
+        response = g.supabase_user_client.from_('employee_documents').delete().eq('id', str(employee_document_id)).execute()
+        if response.data:
+            return jsonify({"message": "Document deleted successfully"}), 200
+        return jsonify({"error": "Failed to delete document"}), 400
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500

@@ -7,8 +7,6 @@ class TaskCreateSchema(BaseModel):
     description: Optional[str] = None
     start_date: str
     end_date: str
-    attachment_urls: Optional[List[str]] = None
-    assigned_to: str
     status: Optional[Literal['Pending', 'In Progress', 'Completed', 'Cancelled']] = 'Pending'
 
 
@@ -17,8 +15,6 @@ class TaskUpdateSchema(BaseModel):
     description: Optional[str] = None
     start_date: Optional[str] = None
     end_date: Optional[str] = None
-    attachment_urls: Optional[List[str]] = None
-    assigned_to: Optional[str] = None
     status: Optional[Literal['Pending', 'In Progress', 'Completed', 'Cancelled']] = None
 
  

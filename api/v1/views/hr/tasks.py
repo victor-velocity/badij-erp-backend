@@ -2,9 +2,14 @@ from flask import request, jsonify, g
 from api.v1.views import app_views
 from api.v1.auth import login_required, role_required
 from uuid import UUID
+from datetime import datetime
 from pydantic import ValidationError
 from flask_cors import cross_origin
 from api.v1.services.task_services import TaskCreateSchema, TaskUpdateSchema
+from api.v1.services.document_services import (
+    TaskDocumentCreateSchema,
+    TaskDocumentUpdateSchema
+)
 
 # --- helper function for UUID validation ---
 def is_valid_uuid(uuid_string):
@@ -18,7 +23,7 @@ def is_valid_uuid(uuid_string):
 # Task Endpoints
 @app_views.route('/tasks', methods=['GET'])
 @login_required
-@role_required(['super_admin', 'hr_manager', 'manager', 'user'])
+@role_required(['super_admin', 'hr_manager', 'manager'])
 def get_tasks():
     try:
         response = g.supabase_user_client.from_('tasks').select(
@@ -80,13 +85,37 @@ def create_task():
             "description": task_data.description,
             "start_date": task_data.start_date,
             "end_date": task_data.end_date,
-            "attachment_urls": task_data.attachment_urls or [],
-            "assigned_to": task_data.assigned_to,
             "created_by": creator_response.data[0]['id'],
             "status": task_data.status
         }
-        response = g.service_supabase_client.from_('tasks').insert(task_payload).execute()
-        return jsonify(response.data[0]), 201
+        task_response = g.service_supabase_client.from_('tasks').insert(task_payload).execute()
+
+        assigned_to = data.get('assigned_to', [])
+        for each_employee in assigned_to:
+            if not is_valid_uuid(each_employee):
+                return jsonify({"error": f"Invalid assigned_to ID format: {each_employee}"}), 400
+            check_assigned_to = g.supabase_user_client.from_('employees').select('id').eq('id', each_employee).is_('deleted_at', 'null').execute()
+            if not check_assigned_to.data:
+                return jsonify({"error": f"Assigned employee not found: {each_employee}"}), 400
+            
+            assignment_payload = {
+                "task_id": task_response.data[0]['id'],
+                "employee_id": each_employee,
+                "assignment_date": datetime.now().isoformat()
+            }
+
+            response = g.supabase_user_client.from_('task_assignments').insert(assignment_payload).execute()
+        
+        task_documents = data.get('documents', [])
+        for task_document in task_documents:
+            validated_task_document = TaskDocumentCreateSchema(**task_document)
+            validated_task_document.task_id = task_response.data[0]['id']
+            validated_task_document.created_by = creator_response.data[0]['id']
+
+            document_response = g.supabase_user_client.from_('task_documents').insert(validated_task_document.model_dump()).execute()
+            if not document_response.data:
+                return jsonify({"error": "Failed to create task document"}), 500
+
     except ValidationError as e:
         return jsonify({"error": "Validation failed", "details": e.errors()}), 400
     except Exception as e:
@@ -102,22 +131,13 @@ def update_task(task_id):
     try:
         update_data = TaskUpdateSchema(**request.get_json())
         update_payload = update_data.model_dump(exclude_unset=True)
-        if 'assigned_to' in update_payload and not is_valid_uuid(update_payload['assigned_to']):
-            return jsonify({"error": "Invalid assigned_to ID format"}), 400
 
-        if any(key in update_payload for key in ['assigned_to', 'start_date', 'end_date']):
-            existing_task = g.supabase_user_client.from_('tasks').select('assigned_to, start_date, end_date').eq('id', str(task_id)).neq('status', 'Cancelled').execute()
+        if any(key in update_payload for key in ['start_date', 'end_date']):
+            existing_task = g.supabase_user_client.from_('tasks').select('start_date, end_date ').eq('id', str(task_id)).neq('status', 'Cancelled').execute()
             if not existing_task.data:
                 return jsonify({"error": "Task not found or cancelled"}), 404
-            assigned_to = update_payload.get('assigned_to', existing_task.data[0]['assigned_to'])
             start_date = update_payload.get('start_date', existing_task.data[0]['start_date'])
             end_date = update_payload.get('end_date', existing_task.data[0]['end_date'])
-
-            # Validate employee exists
-            if 'assigned_to' in update_payload:
-                employee_check = g.supabase_user_client.from_('employees').select('id').eq('id', assigned_to).is_('deleted_at', 'null').execute()
-                if not employee_check.data:
-                    return jsonify({"error": "Assigned employee not found"}), 404
 
             # Check for leave conflicts
             leave_check = g.supabase_user_client.from_('leave_requests').select('id').eq('employee_id', assigned_to).eq('status', 'approved').gte('end_date', start_date).lte('start_date', end_date).execute()
@@ -144,5 +164,165 @@ def delete_task(task_id):
         if response.data:
             return jsonify({"message": f"Task {task_id} cancelled successfully"}), 200
         return jsonify({"error": "Task not found"}), 404
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+    
+
+#add a new document to a task
+@app_views.route('/tasks/<uuid:task_id>/documents', methods=['POST'])
+@login_required
+@role_required(['super_admin', 'hr_manager', 'manager', 'user'])
+def add_task_document(task_id):
+    if not is_valid_uuid(str(task_id)):
+        return jsonify({"error": "Invalid task ID format"}), 400
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({"error": "No data provided, request body must be JSON"}), 400
+        
+        task_document_data = TaskDocumentCreateSchema(**data)
+        task_document_data.task_id = str(task_id)
+
+        # Validate creator
+        creator_response = g.supabase_user_client.from_('employees').select('id').eq('user_id', g.current_user).is_('deleted_at', 'null').execute()
+        task_assigned_to = g.supabase_user_client.from_('task_assignments').select('employees:employee_id(user_id)').eq('task_id', str(task_id)).execute()
+        task_assigned_to_ids = [assignment['employees']['user_id'] for assignment in task_assigned_to.data] if task_assigned_to.data else []
+        if not creator_response.data or g.current_user not in task_assigned_to_ids:
+            return jsonify({"error": "User is not assigned to this task"}), 403
+        task_document_data.created_by = creator_response.data[0]['id']
+
+        response = g.supabase_user_client.from_('task_documents').insert(task_document_data.model_dump()).execute()
+        if response.data:
+            return jsonify(response.data[0]), 201
+        return jsonify({"error": "Failed to create task document"}), 500
+    except ValidationError as e:
+        return jsonify({"error": "Validation failed", "details": e.errors()}), 400
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+#edit a task document
+@app_views.route('/tasks/<uuid:task_id>/documents/<uuid:document_id>', methods=['PUT'])
+@login_required
+@role_required(['super_admin', 'hr_manager', 'manager', 'user'])
+def edit_task_document(task_id, document_id):
+    if not is_valid_uuid(str(task_id)) or not is_valid_uuid(str(document_id)):
+        return jsonify({"error": "Invalid task ID or document ID format"}), 400
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({"error": "No data provided, request body must be JSON"}), 400
+
+        task_document_data = TaskDocumentUpdateSchema(**data)
+        task_document_data.id = str(document_id)
+
+        # Validate updater
+        updater_response = g.supabase_user_client.from_('employees').select('id').eq('user_id', g.current_user).is_('deleted_at', 'null').execute()
+        if not updater_response.data:
+            return jsonify({"error": "User is not a valid employee"}), 403
+        
+        task_assigned_to = g.supabase_user_client.from_('task_assignments').select('employees:employee_id(user_id)').eq('task_id', str(task_id)).execute()
+        task_assigned_to_ids = [assignment['employees']['user_id'] for assignment in task_assigned_to.data] if task_assigned_to.data else []
+       
+
+        task = g.supabase_user_client.from_('tasks').select('id, created_by').eq('id', str(task_id)).execute()
+        if not task.data:
+            return jsonify({"error": "Task not found"}), 404
+
+        if g.current_user not in task_assigned_to_ids and task.data[0]['created_by'] != updater_response.data[0]['id']:
+            return jsonify({"error": "User is not the creator and not an assignee of this task"}), 403
+
+        response = g.supabase_user_client.from_('task_documents').update(task_document_data.model_dump()).eq('id', str(document_id)).execute()
+        if response.data:
+            return jsonify(response.data[0]), 200
+        return jsonify({"error": "Task document not found"}), 404
+    except ValidationError as e:
+        return jsonify({"error": "Validation failed", "details": e.errors()}), 400
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+    
+
+#delete task document
+@app_views.route('/tasks/<uuid:task_id>/documents/<uuid:document_id>', methods=['DELETE'])
+@login_required
+@role_required(['super_admin', 'hr_manager', 'manager', 'user'])
+def delete_task_document(task_id, document_id):
+    if not is_valid_uuid(str(task_id)) or not is_valid_uuid(str(document_id)):
+        return jsonify({"error": "Invalid task ID or document ID format"}), 400
+    try:
+        # Validate user permissions
+        task_assigned_to = g.supabase_user_client.from_('task_assignments').select('employees:employee_id(user_id)').eq('task_id', str(task_id)).execute()
+        task_assigned_to_ids = [assignment['employees']['user_id'] for assignment in task_assigned_to.data] if task_assigned_to.data else []
+
+        if g.current_user not in task_assigned_to_ids:
+            return jsonify({"error": "User is not assigned to this task"}), 403
+
+        response = g.supabase_user_client.from_('task_documents').delete().eq('id', str(document_id)).execute()
+        if response.data:
+            return jsonify({"message": "Task document deleted successfully"}), 200
+        return jsonify({"error": "Task document not found"}), 404
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+#add new employee to a task
+@app_views.route('/task/<uuid:task_id>/assignments', methods=['POST'])
+@login_required
+@role_required(['super_admin', 'hr_manager', 'manager', 'user'])
+def add_employee_to_task(task_id):
+    if not is_valid_uuid(str(task_id)):
+        return jsonify({"error": "Invalid task ID format"}), 400
+    try:
+        data = request.get_json()
+        if not data:
+            return jsonify({"error": "No data provided, request body must be JSON"}), 400
+
+        employee_id = data.get("employee_id")
+        if not employee_id or not is_valid_uuid(str(employee_id)):
+            return jsonify({"error": "Invalid employee ID format"}), 400
+
+        created_by = g.supabase_user_client.from_('employees').select('id').eq('user_id', g.current_user).is_('deleted_at', 'null').execute()
+        if not created_by.data:
+            return jsonify({"error": "Creator employee record not found"}), 403
+        created_by_id = created_by.data[0]['id']
+
+        task_response = g.supabase_user_client.from_('tasks').select('id').eq('id', str(task_id)).execute()
+        if not task_response.data:
+            return jsonify({"error": "Task not found"}), 404
+        task = task_response.data[0]
+        if task['created_by'] != created_by_id:
+            return jsonify({"error": "User is not the creator of this task"}), 403
+
+        response = g.supabase_user_client.from_('task_assignments').insert({"task_id": str(task_id), "employee_id": str(employee_id)}).execute()
+        if response.data:
+            return jsonify(response.data[0]), 201
+        return jsonify({"error": "Failed to add employee to task"}), 400
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+#remove employee from a task
+@app_views.route('/task/<uuid:task_id>/assignments/<uuid:employee_id>', methods=['DELETE'])
+@login_required
+@role_required(['super_admin', 'hr_manager', 'manager', 'user'])
+def remove_employee_from_task(task_id, employee_id):
+    if not is_valid_uuid(str(task_id)) or not is_valid_uuid(str(employee_id)):
+        return jsonify({"error": "Invalid task ID or employee ID format"}), 400
+    try:
+        # Validate user permissions
+        created_by = g.supabase_user_client.from_('employees').select('id').eq('user_id', g.current_user).is_('deleted_at', 'null').execute()
+        if not created_by.data:
+            return jsonify({"error": "Creator employee record not found"}), 403
+        created_by_id = created_by.data[0]['id']
+
+        task_response = g.supabase_user_client.from_('tasks').select('id').eq('id', str(task_id)).execute()
+        if not task_response.data:
+            return jsonify({"error": "Task not found"}), 404
+        task = task_response.data[0]
+        if task['created_by'] != created_by_id:
+            return jsonify({"error": "User is not the creator of this task"}), 403
+
+        response = g.supabase_user_client.from_('task_assignments').delete().eq('task_id', str(task_id)).eq('employee_id', str(employee_id)).execute()
+        if response.data:
+            return jsonify({"message": "Employee removed from task successfully"}), 200
+        return jsonify({"error": "Failed to remove employee from task"}), 400
     except Exception as e:
         return jsonify({"error": str(e)}), 500

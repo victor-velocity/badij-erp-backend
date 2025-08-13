@@ -31,7 +31,6 @@ class EmployeeCreateSchema(BaseModel):
     gender: Optional[Literal['Male', 'Female', 'Other']] = None
     avatar_url: Optional[str] = None
     signature_url: Optional[str] = None
-    document_urls: Optional[List[str]] = None
     initial_role: Optional[str] = 'user'
     leave_balance: Optional[int] = Field(21, ge=0)
     initial_role: Optional[str]
@@ -68,8 +67,6 @@ class EmployeeUpdateSchema(BaseModel):
     marital_status: Optional[Literal['Single', 'Married', 'Divorced', 'Widowed']] = None
     gender: Optional[Literal['Male', 'Female', 'Other']] = None
     avatar_url: Optional[str] = None
-    signature_url: Optional[str] = None
-    document_urls: Optional[List[str]] = None
     leave_balance: Optional[int] = Field(None, ge=0)
     role: Optional[str] = None
     bank_account_number: Optional[str] = None
@@ -81,3 +78,4 @@ class EmployeeUpdateSchema(BaseModel):
         if v is not None and v not in ALLOWED_ROLES:
             raise ValueError(f"Invalid role: '{v}'. Must be one of {', '.join(ALLOWED_ROLES)}")
         return v
+    
