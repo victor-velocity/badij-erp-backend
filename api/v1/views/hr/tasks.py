@@ -23,17 +23,21 @@ def is_valid_uuid(uuid_string):
 # Task Endpoints
 @app_views.route('/tasks', methods=['GET'])
 @login_required
-@role_required(['super_admin', 'hr_manager', 'manager'])
+@role_required(['super_admin', 'hr_manager', 'manager', 'user'])
 def get_tasks():
     try:
-        response = g.supabase_user_client.from_('tasks').select(
-            '*, assigned_to:assigned_to(id, first_name, last_name, email, avatar_url), created_by:created_by(id, first_name, last_name, email, avatar_url)'
-        ).neq('status', 'Cancelled').execute()
-        if response.data:
+        """Task """
+        if g.user_role in ['super_admin', 'hr_manager']:
+            response = g.supabase_user_client.from_('tasks').select(
+                "*, task_assignments(*, employees(id, first_name, last_name, email, avatar_url)), task_documents(*)"
+            ).execute()
             return jsonify(response.data), 200
-        return jsonify({"message": "No tasks found"}), 200
+
+      
+        return jsonify({"message": "No tasks found"}), 204
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
 
 @app_views.route('/tasks/<uuid:task_id>', methods=['GET'])
 @login_required
@@ -51,6 +55,7 @@ def get_task(task_id):
         return jsonify({"error": "Task not found"}), 404
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
 
 @app_views.route('/tasks', methods=['POST'])
 @login_required

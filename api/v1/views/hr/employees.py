@@ -41,12 +41,12 @@ def get_employeee():
     """
     try:
         if g.user_role == 'user':
-            response = g.supabase_user_client.from_('employees').select('*, departments(name), shift_types(name, start_time, end_time), employee_documents!employee_documents_employee_id_fkey(name, url, type)').eq('user_id', str(g.current_user)).execute()
+            response = g.supabase_user_client.from_('employees').select('*, departments(name), shift_types(name, start_time, end_time), employee_documents!employee_documents_employee_id_fkey(id, name, url, type)').eq('user_id', str(g.current_user)).execute()
             if not response.data:
                 return jsonify({"message": "No employee record found for current user."}), 404
             return jsonify(**response.data[0], role=g.user_role), 200
         else:
-            response = g.supabase_user_client.from_('employees').select('*, departments(name), shift_types(name, start_time, end_time), employee_documents!employee_documents_employee_id_fkey(name, url, type)').is_('deleted_at', 'null').execute()
+            response = g.supabase_user_client.from_('employees').select('*, departments(name), shift_types(name, start_time, end_time), employee_documents!employee_documents_employee_id_fkey(id, name, url, type)').is_('deleted_at', 'null').execute()
             if response.data:
                 return jsonify(response.data), 200
         return jsonify({"message": "No employees found"}), 200

@@ -60,7 +60,7 @@ def get_leave_request(request_id):
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
-@app_views.route('/leave-requests', methods=['POST'])
+@app_views.route('/leave_requests', methods=['POST'])
 @login_required
 @role_required(['super_admin', 'hr_manager', 'user'])
 def create_leave_request():
