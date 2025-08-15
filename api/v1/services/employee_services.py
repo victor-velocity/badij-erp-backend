@@ -37,6 +37,7 @@ class EmployeeCreateSchema(BaseModel):
     bank_account_number: Optional[str] = None
     bank_name: Optional[str] = None
     account_name: Optional[str] = None
+    shift_id: Optional[str] = None
 
     @field_validator('initial_role')
     def validate_initial_role(cls, v):
@@ -72,6 +73,7 @@ class EmployeeUpdateSchema(BaseModel):
     bank_account_number: Optional[str] = None
     bank_name: Optional[str] = None
     account_name: Optional[str] = None
+    shift_id: Optional[str] = None
 
     @field_validator('role')
     def validate_role(cls, v):

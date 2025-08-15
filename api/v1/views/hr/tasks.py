@@ -66,19 +66,6 @@ def create_task():
         return jsonify({"error": "No data provided, request body must be JSON"}), 400
     try:
         task_data = TaskCreateSchema(**data)
-        if not is_valid_uuid(task_data.assigned_to):
-            return jsonify({"error": "Invalid assigned_to ID format"}), 400
-
-        # Validate employee exists
-        employee_check = g.supabase_user_client.from_('employees').select('id').eq('id', task_data.assigned_to).is_('deleted_at', 'null').execute()
-        if not employee_check.data:
-            return jsonify({"error": "Assigned employee not found"}), 404
-
-        # Check for leave conflicts
-        leave_check = g.supabase_user_client.from_('leave_requests').select('id').eq('employee_id', task_data.assigned_to).eq('status', 'approved').gte('end_date', task_data.start_date).lte('start_date', task_data.end_date).execute()
-        if leave_check.data:
-            return jsonify({"error": "Task conflicts with approved leave"}), 400
-
     
         # Get creator's employee ID
         creator_response = g.supabase_user_client.from_('employees').select('id').eq('user_id', g.current_user).is_('deleted_at', 'null').execute()
@@ -102,6 +89,11 @@ def create_task():
             check_assigned_to = g.supabase_user_client.from_('employees').select('id').eq('id', each_employee).is_('deleted_at', 'null').execute()
             if not check_assigned_to.data:
                 return jsonify({"error": f"Assigned employee not found: {each_employee}"}), 400
+            
+            # Check for leave conflicts
+            leave_check = g.supabase_user_client.from_('leave_requests').select('id').eq('employee_id', each_employee).eq('status', 'approved').gte('end_date', task_data.start_date).lte('start_date', task_data.end_date).execute()
+            if leave_check.data:
+                return jsonify({"error": "Task conflicts with approved leave"}), 400
             
             assignment_payload = {
                 "task_id": task_response.data[0]['id'],
@@ -134,7 +126,8 @@ def update_task(task_id):
     if not is_valid_uuid(str(task_id)):
         return jsonify({"error": "Invalid task ID format"}), 400
     try:
-        update_data = TaskUpdateSchema(**request.get_json())
+        data = request.get_json()
+        update_data = TaskUpdateSchema(**data)
         update_payload = update_data.model_dump(exclude_unset=True)
 
         if any(key in update_payload for key in ['start_date', 'end_date']):
@@ -143,12 +136,7 @@ def update_task(task_id):
                 return jsonify({"error": "Task not found or cancelled"}), 404
             start_date = update_payload.get('start_date', existing_task.data[0]['start_date'])
             end_date = update_payload.get('end_date', existing_task.data[0]['end_date'])
-
-            # Check for leave conflicts
-            leave_check = g.supabase_user_client.from_('leave_requests').select('id').eq('employee_id', assigned_to).eq('status', 'approved').gte('end_date', start_date).lte('start_date', end_date).execute()
-            if leave_check.data:
-                return jsonify({"error": "Updated task conflicts with approved leave"}), 400
-
+        
         response = g.service_supabase_client.from_('tasks').update(update_payload).eq('id', str(task_id)).neq('status', 'Cancelled').execute()
         if response.data:
             return jsonify(response.data[0]), 200

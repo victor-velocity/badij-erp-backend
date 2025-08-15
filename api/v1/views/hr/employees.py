@@ -83,7 +83,7 @@ def create_employee():
     Create a new employee record.
     Only accessible by Super Admin and HR Manager.
     """
-    data = request.json
+    data = request.get_json()
     print(data)
     if not data:
         return jsonify({"error": "No data provided, request body must be JSON"}), 400
@@ -108,7 +108,7 @@ def create_employee():
         return jsonify({"error": "Type error", "details": str(te)}), 400
     except ValidationError as e:
         # catch pydantic validation errors
-        return jsonify({"error": "Validation failed", "details": e.errors()}), 400
+        return jsonify({"error": "Validation failed", "details": str(e.errors())}), 400
     except Exception as e:
         print(f"Error creating employee: {str(e)}")
         #catch any other exceptions and return a generic error message
@@ -117,7 +117,7 @@ def create_employee():
     
 @app_views.route('/employees/<uuid:employee_id>', methods=['PUT'])
 @login_required
-@role_required(['super_admin', 'hr_manager', 'user'])
+@role_required(['super_admin', 'hr_manager', 'user', 'manager'])
 def update_employee(employee_id):
     """
     Update an existing employee record
@@ -127,11 +127,12 @@ def update_employee(employee_id):
     """
     if not is_valid_uuid(str(employee_id)):
         return jsonify({"error": "Invalid employee ID formate"}), 400
-    data = request.json
+    data = request.get_json()
     if not data:
         return jsonify({"error": "No data provided, request body must be JSON"}), 400
     try:
         update_data = EmployeeUpdateSchema(**data)
+        print("Update data: ", update_data)
         employee_table_data = update_data.model_dump(exclude_unset=True, exclude={'role'})
         new_role = update_data.role
         print('User new role: ', new_role, update_data)
@@ -144,7 +145,8 @@ def update_employee(employee_id):
             linked_user_id = None
             if employee_lookup_response.data and employee_lookup_response.data[0] and employee_lookup_response.data[0]['user_id']:
                 linked_user_id = employee_lookup_response.data[0]['user_id']
-            
+            if linked_user_id == g.current_user:
+                return jsonify({"error": "You cannot update your own role."}), 403
             if new_role and new_role in ALLOWED_ROLES:
                 if linked_user_id:
                     # Update the user's metadata (role) in Supabase Auth via service
@@ -153,12 +155,17 @@ def update_employee(employee_id):
                         return jsonify({"error": "Failed to update user role in Supabase Auth."}), 500
                 else:
                     print(f"Warning: Employee {employee_id} has no linked user_id for role update.")
-
+            print(employee_table_data)
             # Update the employee record in public.employees
             response = g.service_supabase_client.from_('employees').update(employee_table_data).eq('id', str(employee_id)).execute()
+            print(response)
+            if response.data or new_role:
+                return jsonify(response.data[0]), 200
+            
+            return jsonify({"error": "Failed to update employee or employee not found."}), 404
 
-        elif g.user_role == 'user':
-            if new_role: # Prevent users from trying to change their own role
+        elif g.user_role in ['user', "manager"]:
+            if new_role:  # Prevent users from trying to change their own role
                 return jsonify({"error": "Users are not allowed to change their own role."}), 403
             
             employee_lookup_response = g.supabase_user_client.from_('employees').select('id').eq('user_id', g.current_user).execute()
@@ -171,20 +178,21 @@ def update_employee(employee_id):
 
             # Use g.supabase_user_client for RLS-aware update. RLS will enforce field restrictions.
             response = g.supabase_user_client.from_('employees').update(employee_table_data).eq('id', str(employee_id)).execute()
+            print(response)
+            if response.data:
+                return jsonify(response.data[0]), 200
+            return jsonify({"error": "Failed to update employee or employee not found."}), 404
         else:
             return jsonify({"message": "Permission denied: Insufficient role for update."}), 403
-
-
-        if response.data:
-            return jsonify(response.data[0]), 200
-        else:
-            return jsonify({"error": "Failed to update employee or employee not found."}), 404
+        
     except ValidationError as e:
         # Catch Pydantic validation errors
-        return jsonify({"error": "Validation failed", "details": e.errors()}    ), 400
+        return jsonify({"error": "Validation failed", "details": str(e)}), 400
+    except ValueError as e:
+        return jsonify({"error": "Value error", "details": str(e)}), 400
     except Exception as e:
         print(e)
-        return jsonify({"error": "Internal Error"}), 500
+        return jsonify({"error": "Internal Error", "details": str(e)}), 500
 
 
 @app_views.route('/employees/<uuid:employee_id>', methods=['DELETE'])

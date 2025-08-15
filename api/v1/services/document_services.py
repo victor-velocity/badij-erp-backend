@@ -14,10 +14,10 @@ def is_valid_uuid(uuid_string: str) -> bool:
 class EmployeeDocumentCreateSchema(BaseModel):
     employee_id: str
     name: str = Field(..., max_length=100)
-    type: str = Field(..., max_length=50)  # e.g., "cv", "certificate", "task_attachment"
+    type: str = Field(..., max_length=50) 
     url: str
     created_by: Optional[str] = None  # Filled by API
-
+    category: Literal["official documents", "payslips", "contracts", "certificates", "ids"]
     class Config:
         extra = "forbid"
 
@@ -25,8 +25,9 @@ class EmployeeDocumentUpdateSchema(BaseModel):
     created_by: Optional[str] = None  # Filled by API
     employee_id: Optional[str] = None
     name: Optional[str] = Field(None, max_length=100)
-    type: Optional[str] = Field(None, max_length=50)  # e.g., "cv", "certificate"
+    type: Optional[str] = Field(None, max_length=50)  
     url: Optional[str] = None
+    category: Optional[str] = None 
 
     class Config:
         extra = "forbid"
@@ -35,7 +36,7 @@ class TaskDocumentCreateSchema(BaseModel):
     task_id: str
     category: Literal['assignment', 'completion']
     name: str = Field(..., max_length=100)
-    type: str = Field(..., max_length=50)  # e.g., "cv", "certificate"
+    type: str = Field(..., max_length=50) 
     url: str
     created_by: Optional[str] = None  # Filled by API
 
