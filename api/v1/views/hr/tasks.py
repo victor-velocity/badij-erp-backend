@@ -64,6 +64,7 @@ def create_task():
     data = request.get_json()
     if not data:
         return jsonify({"error": "No data provided, request body must be JSON"}), 400
+    task_response = None
     try:
         task_data = TaskCreateSchema(**data)
     
@@ -98,7 +99,7 @@ def create_task():
             assignment_payload = {
                 "task_id": task_response.data[0]['id'],
                 "employee_id": each_employee,
-                "assignment_date": datetime.now().isoformat()
+                "date_assigned": datetime.now().isoformat()
             }
 
             response = g.supabase_user_client.from_('task_assignments').insert(assignment_payload).execute()
@@ -112,10 +113,13 @@ def create_task():
             document_response = g.supabase_user_client.from_('task_documents').insert(validated_task_document.model_dump()).execute()
             if not document_response.data:
                 return jsonify({"error": "Failed to create task document"}), 500
+        return jsonify({"message": "Task created successfully", "task": task_response.data[0]}), 201
 
     except ValidationError as e:
         return jsonify({"error": "Validation failed", "details": e.errors()}), 400
     except Exception as e:
+        if task_response:
+            g.supabase_user_client.from_('tasks').delete().eq('id', task_response.data[0]['id']).execute()
         return jsonify({"error": str(e)}), 500
 
 

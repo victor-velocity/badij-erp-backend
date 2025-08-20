@@ -5,7 +5,7 @@ from api.v1.views import app_views
 from pydantic import ValidationError
 import datetime
 from api.v1.services.document_services import (
-    create_employee_document,
+    create_employee_document as employee_document_service,
     EmployeeDocumentUpdateSchema
 )
 from api.v1.services.auth_services import (
@@ -41,12 +41,12 @@ def get_employeee():
     """
     try:
         if g.user_role == 'user':
-            response = g.supabase_user_client.from_('employees').select('*, departments(name), shift_types(name, start_time, end_time), employee_documents!employee_documents_employee_id_fkey(id, name, url, type)').eq('user_id', str(g.current_user)).execute()
+            response = g.supabase_user_client.from_('employees').select('*, departments(name), shift_types(name, start_time, end_time), employee_documents!employee_documents_employee_id_fkey(id, name, url, type, created_at)').eq('user_id', str(g.current_user)).execute()
             if not response.data:
                 return jsonify({"message": "No employee record found for current user."}), 404
             return jsonify(**response.data[0], role=g.user_role), 200
         else:
-            response = g.supabase_user_client.from_('employees').select('*, departments(name), shift_types(name, start_time, end_time), employee_documents!employee_documents_employee_id_fkey(id, name, url, type)').is_('deleted_at', 'null').execute()
+            response = g.supabase_user_client.from_('employees').select('*, departments(name), shift_types(name, start_time, end_time), employee_documents!employee_documents_employee_id_fkey(id, name, url, type, created_at)').is_('deleted_at', 'null').execute()
             if response.data:
                 return jsonify(response.data), 200
         return jsonify({"message": "No employees found"}), 200
@@ -256,7 +256,7 @@ def create_employee_document(employee_id):
         if not documents:
             return jsonify({"error": "No documents provided"}), 400
 
-        created_documents = create_employee_document(documents, employee_id)
+        created_documents = employee_document_service(documents, employee_id)
         return jsonify(created_documents), 201
     except ValidationError as e:
         return jsonify({"error": "Validation failed", "details": e.errors()}), 400

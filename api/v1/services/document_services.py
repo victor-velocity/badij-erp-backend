@@ -66,7 +66,7 @@ def create_employee_document(documents: list[EmployeeDocumentCreateSchema], empl
         print("Document: ", document)
         document_data = EmployeeDocumentCreateSchema(**document)
         document_data.created_by = creator_response.data[0]['id']
-        document_data.employee_id = employee_id
+        document_data.employee_id = str(employee_id)
 
         # Check for duplicate name and URL
         existing = g.supabase_user_client.from_('employee_documents').select('id').eq('name', document_data.name).eq('url', document_data.url).eq('employee_id', document_data.created_by).execute()

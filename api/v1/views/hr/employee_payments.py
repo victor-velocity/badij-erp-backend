@@ -19,7 +19,7 @@ def is_valid_uuid(uuid_string):
 
 @app_views.route('/employee_payments', methods=['GET'])
 @login_required
-@role_required(['super_admin', 'hr_manager'])
+@role_required(['super_admin', 'hr_manager', 'user'])
 def get_employee_payments():
     """Fetch all employee payments."""
     try:
