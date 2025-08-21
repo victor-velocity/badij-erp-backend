@@ -37,8 +37,8 @@ def get_employee_payments():
 @role_required(['super_admin', 'hr_manager', 'user'])
 def get_employee_payment(employee_id: str):
     """Fetch a specific employee's payment details."""
-    if not is_valid_uuid(employee_id):
-        return jsonify({"error": "Invalid employee ID format"}), 400
+    print("employee id is", employee_id)
+    
     try:
         employee_payment_data = get_employees_payment_data(employee_id)
         if not employee_payment_data:
