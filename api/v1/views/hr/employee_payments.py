@@ -32,6 +32,22 @@ def get_employee_payments():
         current_app.logger.error(f"Error fetching employee payments: {str(e)}")
         return jsonify({"error": str(e)}), 500
 
+@app_views.route('/employee_payments/<uuid:employee_id>', methods=['GET'])
+@login_required
+@role_required(['super_admin', 'hr_manager', 'user'])
+def get_employee_payment(employee_id: str):
+    """Fetch a specific employee's payment details."""
+    if not is_valid_uuid(employee_id):
+        return jsonify({"error": "Invalid employee ID format"}), 400
+    try:
+        employee_payment_data = get_employees_payment_data(employee_id)
+        if not employee_payment_data:
+            return jsonify({"message": "No payment found for this employee"}), 204
+        return jsonify(employee_payment_data), 200
+
+    except Exception as e:
+        current_app.logger.error(f"Error fetching employee payment: {str(e)}")
+        return jsonify({"error": str(e)}), 500
 
 @app_views.route('/employee_payments/<uuid:employee_id>', methods=['POST'])
 @login_required

@@ -86,14 +86,18 @@ class PaymentHistoryUpdateSchema(BaseModel):
     status: Optional[Literal['pending', 'completed']] = None  # If status column is added
 
 
-def get_employees_payment_data():
+def get_employees_payment_data(employee_id: str):
     """Fetch all employees' payment data."""
     try:
         deductions_details = []
         salary_details = []
         employee_details = []
+        employees_response = None
 
-        employees_response = g.supabase_user_client.table("employees").select("id, first_name, last_name, email, avatar_url, next_due_date, department:department_id(id,name)").execute()
+        if employee_id:
+            employees_response = g.supabase_user_client.table("employees").select("id, first_name, last_name, email, avatar_url, next_due_date, department:department_id(id,name)").eq("id", employee_id).execute()
+        else:
+            employees_response = g.supabase_user_client.table("employees").select("id, first_name, last_name, email, avatar_url, next_due_date, department:department_id(id,name)").execute()
         if employees_response.data:
             employee_details = employees_response.data
 
