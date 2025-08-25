@@ -41,7 +41,7 @@ def get_tasks():
         
         response = g.supabase_user_client.from_('task_assignments').select(
             ", tasks(*) employees(id, first_name, last_name, email, avatar_url)"
-        ).eq('employee_id', str(g.current_user)).execute()
+        ).eq('employee_id', str(current_user.data[0]['id'])).execute()
         if response.data:
             return jsonify(response.data), 200
 
