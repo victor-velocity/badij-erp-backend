@@ -12,12 +12,12 @@ def is_valid_uuid(uuid_string: str) -> bool:
         return False
 
 class EmployeeDocumentCreateSchema(BaseModel):
-    employee_id: str
+    employee_id: Optional[str]
     name: str = Field(..., max_length=100)
     type: str = Field(..., max_length=50) 
     url: str
     created_by: Optional[str] = None  # Filled by API
-    category: Literal["official documents", "payslips", "contracts", "certificates", "ids"]
+    category: Literal["official documents", "payslips", "contracts", "certificates", "ids"] = "official documents"
     class Config:
         extra = "forbid"
 
@@ -64,7 +64,7 @@ def create_employee_document(documents: list[EmployeeDocumentCreateSchema], empl
     print(documents)
     for document in documents:
         print("Document: ", document)
-        document_data = EmployeeDocumentCreateSchema(**document)
+        document_data = EmployeeDocumentCreateSchema(**document, employee_id=str(employee_id))
         document_data.created_by = creator_response.data[0]['id']
         document_data.employee_id = str(employee_id)
 
