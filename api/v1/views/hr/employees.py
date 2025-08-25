@@ -251,7 +251,7 @@ def create_employee_document(employee_id):
         return jsonify({"error": "Invalid employee ID format"}), 400
 
     try:
-        documents = request.get_json().get('documents', [])
+        documents = request.get_json('documents', [])
         if not documents:
             return jsonify({"error": "No documents provided"}), 400
 
