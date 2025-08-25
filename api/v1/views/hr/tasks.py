@@ -106,7 +106,7 @@ def create_task():
         
         task_documents = data.get('documents', [])
         for task_document in task_documents:
-            validated_task_document = TaskDocumentCreateSchema(**task_document)
+            validated_task_document = TaskDocumentCreateSchema(**task_document, task_id=task_response.data[0]['id'])
             validated_task_document.task_id = task_response.data[0]['id']
             validated_task_document.created_by = creator_response.data[0]['id']
 
