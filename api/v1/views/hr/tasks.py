@@ -45,7 +45,7 @@ def get_tasks():
         if response.data:
             return jsonify(response.data), 200
 
-        return jsonify({"message": "No tasks found"}), 204
+        return [], 204
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -63,7 +63,7 @@ def get_task(task_id):
 
         if response.data:
             return jsonify(response.data[0]), 200
-        return jsonify({"error": "Task not found"}), 404
+        return [], 204
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
