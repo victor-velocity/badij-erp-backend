@@ -210,7 +210,7 @@ def soft_delete_employee(employee_id):
 
     try:
         # Data to update for soft delete
-        update_payload = {
+        update_payload = { 
             "user_id": None,
             "employment_status": "terminated",
             "deleted_at": datetime.datetime.now(datetime.timezone.utc).isoformat(), # Use ISO format for TIMESTAMPTZ
