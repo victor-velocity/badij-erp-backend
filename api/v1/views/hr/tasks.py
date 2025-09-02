@@ -170,9 +170,9 @@ def delete_task(task_id):
     if not is_valid_uuid(str(task_id)):
         return jsonify({"error": "Invalid task ID format"}), 400
     try:
-        response = g.service_supabase_client.from_('tasks').update({"status": "Cancelled"}).eq('id', str(task_id)).execute()
+        response = g.service_supabase_client.from_('tasks').delete().eq('id', str(task_id)).execute()
         if response.data:
-            return jsonify({"message": f"Task {task_id} cancelled successfully"}), 200
+            return jsonify({"message": f"Task {task_id} deleted successfully"}), 200
         return jsonify({"error": "Task not found"}), 404
     except Exception as e:
         return jsonify({"error": str(e)}), 500
