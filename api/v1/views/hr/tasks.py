@@ -265,7 +265,17 @@ def delete_task_document(task_id, document_id):
         task_assigned_to = g.supabase_user_client.from_('task_assignments').select('employees:employee_id(user_id)').eq('task_id', str(task_id)).execute()
         task_assigned_to_ids = [assignment['employees']['user_id'] for assignment in task_assigned_to.data] if task_assigned_to.data else []
 
-        if g.current_user not in task_assigned_to_ids:
+        created = g.supabase_user_client.from_('tasks').select('created_by').eq('id', str(task_id)).execute()
+        if not created.data:
+            return jsonify({"error": "Task not found"}), 404
+        created_by = created.data[0]['created_by']
+
+        employee = g.supabase_user_client.from_('employees').select('id').eq('user_id', g.current_user).is_('deleted_at', 'null').execute()
+        if not employee.data:
+            return jsonify({"error": "Employee record not found"}), 404
+        employee_id = employee.data[0]['id']
+
+        if g.current_user not in task_assigned_to_ids or created_by != employee_id:
             return jsonify({"error": "User is not assigned to this task"}), 403
 
         response = g.supabase_user_client.from_('task_documents').delete().eq('id', str(document_id)).execute()
