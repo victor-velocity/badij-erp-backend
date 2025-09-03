@@ -8,7 +8,7 @@ class TaskCreateSchema(BaseModel):
     start_date: str
     end_date: str
     status: Optional[Literal['Pending', 'In Progress', 'Completed', 'Cancelled']] = 'Pending'
-    priority: Optional[Literal['low', 'medium', 'high']]
+    priority: Optional[Literal['low', 'medium', 'high']] = 'low'
     assigned_to: Optional[List[str]] = None  # Employee ID
 
 

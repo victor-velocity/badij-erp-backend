@@ -123,3 +123,15 @@ def create_bulk_employee_payments():
             "status": "error",
             "message": str(e)
         }), 500
+
+# #fetch user payroll
+# @app_views.route('/employee_payments/payroll/<uuid:employee_id>', methods=['GET'])
+# @login_required
+# @role_required(['super_admin', 'hr_manager'])
+# def get_employee_payroll(employee_id: str):
+#     """Fetch payroll details for a specific employee."""
+#     try:
+#         if not is_valid_uuid(employee_id):
+#             return jsonify({"error": "Invalid employee ID format"}), 400
+
+       

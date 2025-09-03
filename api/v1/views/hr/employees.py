@@ -2,6 +2,7 @@ from flask import Blueprint, request, jsonify, g
 from api.v1.auth import login_required, role_required, service_supabase_client
 from uuid import UUID
 from api.v1.views import app_views
+import traceback
 from pydantic import ValidationError
 import datetime
 from api.v1.services.document_services import (
@@ -218,7 +219,7 @@ def soft_delete_employee(employee_id):
         }
 
         employee_user_req = g.supabase_user_client.from_('employees').select('user_id').eq('id', str(employee_id)).execute()
-        if not employee_user_req.data or not employee_user_req.data[0]:
+        if len(employee_user_req.data) < 1:
             return jsonify({"error": "Employee not found."}), 404
         employee_user_id = employee_user_req.data[0]['user_id']
         print(f"Employee {employee_id} has user_id: {employee_user_id}")
@@ -234,6 +235,7 @@ def soft_delete_employee(employee_id):
         else:
             return jsonify({"error": "Failed to soft-delete employee or employee not found."}), 404
     except Exception as e:
+        traceback.print_exc()
         print(f"Error soft-deleting employee {employee_id}: {str(e)}")
         return jsonify({"error": "Internal Error"}), 500
 
