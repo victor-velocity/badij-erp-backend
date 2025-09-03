@@ -253,7 +253,8 @@ def create_employee_document(employee_id):
         return jsonify({"error": "Invalid employee ID format"}), 400
 
     try:
-        documents = request.get_json('documents', [])
+        documents = request.get_json().get('documents', [])
+        print(documents)
         if not documents:
             return jsonify({"error": "No documents provided"}), 400
 
@@ -262,6 +263,7 @@ def create_employee_document(employee_id):
     except ValidationError as e:
         return jsonify({"error": "Validation failed", "details": e.errors()}), 400
     except Exception as e:
+        traceback.print_exc()
         return jsonify({"error": str(e)}), 500
 
 #update employee_document
