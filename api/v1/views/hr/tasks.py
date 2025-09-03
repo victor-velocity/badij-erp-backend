@@ -281,7 +281,8 @@ def delete_task_document(task_id, document_id):
 @login_required
 @role_required(['super_admin', 'hr_manager', 'manager', 'user'])
 def add_employee_to_task(task_id):
-   
+    if not is_valid_uuid(str(task_id)):
+        return jsonify({"error": "Invalid task ID format"}), 400
     try:
         data = request.get_json()
         if not data:
@@ -296,7 +297,7 @@ def add_employee_to_task(task_id):
             return jsonify({"error": "Creator employee record not found"}), 403
         created_by_id = created_by.data[0]['id']
 
-        task_response = g.supabase_user_client.from_('tasks').select('id').eq('id', str(task_id)).execute()
+        task_response = g.supabase_user_client.from_('tasks').select('id, created_by').eq('id', str(task_id)).execute()
         if not task_response.data:
             return jsonify({"error": "Task not found"}), 404
         task = task_response.data[0]
