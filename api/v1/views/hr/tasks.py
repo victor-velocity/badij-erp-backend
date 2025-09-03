@@ -281,8 +281,7 @@ def delete_task_document(task_id, document_id):
 @login_required
 @role_required(['super_admin', 'hr_manager', 'manager', 'user'])
 def add_employee_to_task(task_id):
-    if not is_valid_uuid(str(task_id)):
-        return jsonify({"error": "Invalid task ID format"}), 400
+   
     try:
         data = request.get_json()
         if not data:
