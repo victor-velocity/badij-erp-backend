@@ -90,7 +90,8 @@ def create_task():
             "start_date": task_data.start_date,
             "end_date": task_data.end_date,
             "created_by": creator_response.data[0]['id'],
-            "status": task_data.status
+            "status": task_data.status,
+            "priority": task_data.priority
         }
         task_response = g.service_supabase_client.from_('tasks').insert(task_payload).execute()
 
@@ -199,6 +200,8 @@ def add_task_document(task_id):
         if not creator_response.data or g.current_user not in task_assigned_to_ids or g.user_role not in ['hr_manager', "super_admin"]:
             return jsonify({"error": "User is not assigned to this task"}), 403
         task_document_data.created_by = creator_response.data[0]['id']
+
+       
 
         response = g.supabase_user_client.from_('task_documents').insert(task_document_data.model_dump()).execute()
         if response.data:

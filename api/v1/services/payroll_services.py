@@ -105,7 +105,7 @@ def get_employees_payment_data(employee_id: str):
         if deduction_response.data:
             deductions_details = deduction_response.data
 
-        salary_response = g.supabase_user_client.table('salary_components').select("id, employee_id,base_salary, bonus, incentives").is_("end_date", "null").execute()
+        salary_response = g.supabase_user_client.table('salary_components').select("id, employee_id, base_salary, bonus, incentives").is_("end_date", "null").execute()
         if salary_response.data:
             salary_details = salary_response.data
         
@@ -117,13 +117,15 @@ def get_employees_payment_data(employee_id: str):
         for employee in employee_details:
            employee_id = employee['id']
            employee_data = {
+               "month-year"
                "employee_details": {
                      "id": employee['id'],
                      "first_name": employee['first_name'],
                      "last_name": employee['last_name'],
                      "department": employee['department']['name'] if employee['department'] else None,
                      "email": employee['email'],
-                     "avatar_url": employee['avatar_url']
+                     "avatar_url": employee['avatar_url'],
+                     "next_due_date": employee['next_due_date']
                },
                "deductions": deductions_dict.get(employee_id, {
                    "total_deductions": 0,
