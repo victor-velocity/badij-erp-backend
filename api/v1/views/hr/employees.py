@@ -276,10 +276,10 @@ def update_employee_document(employee_document_id):
 
     try:
         document_data = EmployeeDocumentUpdateSchema(**request.get_json())
-        document_data.updated_by = str(g.current_user)
-
+        document_upload_payload = document_data.model_dump(exclude_unset=True)
+        print(document_data)
         # Update the document
-        response = g.supabase_user_client.from_('employee_documents').update(document_data.model_dump()).eq('id', str(employee_document_id)).execute()
+        response = g.supabase_user_client.from_('employee_documents').update(document_upload_payload).eq('id', str(employee_document_id)).execute()
         if response.data:
             return jsonify(response.data[0]), 200
         return jsonify({"error": "Failed to update document"}), 400
@@ -291,13 +291,17 @@ def update_employee_document(employee_document_id):
 #delete employee document
 @app_views.route('/employee_documents/<uuid:employee_document_id>', methods=['DELETE'])
 @login_required
-@role_required(['super_admin', 'hr_manager', 'user'])
+@role_required(['super_admin', 'hr_manager', 'user', 'manager'])
 def delete_employee_document(employee_document_id):
     if not is_valid_uuid(str(employee_document_id)):
         return jsonify({"error": "Invalid document ID format"}), 400
     try:
         # Delete the document
+        document  = g.supabase_user_client.from_('employee_documents').select('employee_id').eq('id', str(employee_document_id)).execute()
+        if not document.data or not document.data[0]:
+            return jsonify({"error": "Document not found"}), 404
         response = g.supabase_user_client.from_('employee_documents').delete().eq('id', str(employee_document_id)).execute()
+        print(response)
         if response.data:
             return jsonify({"message": "Document deleted successfully"}), 200
         return jsonify({"error": "Failed to delete document"}), 400

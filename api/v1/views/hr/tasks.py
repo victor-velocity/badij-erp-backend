@@ -225,7 +225,7 @@ def edit_task_document(task_id, document_id):
             return jsonify({"error": "No data provided, request body must be JSON"}), 400
 
         task_document_data = TaskDocumentUpdateSchema(**data)
-        task_document_data.id = str(document_id)
+        task_update_payload = task_document_data.model_dump(exclude_unset=True)
 
         # Validate updater
         updater_response = g.supabase_user_client.from_('employees').select('id').eq('user_id', g.current_user).is_('deleted_at', 'null').execute()
@@ -243,7 +243,7 @@ def edit_task_document(task_id, document_id):
         if g.current_user not in task_assigned_to_ids and task.data[0]['created_by'] != updater_response.data[0]['id']:
             return jsonify({"error": "User is not the creator and not an assignee of this task"}), 403
 
-        response = g.supabase_user_client.from_('task_documents').update(task_document_data.model_dump()).eq('id', str(document_id)).execute()
+        response = g.supabase_user_client.from_('task_documents').update(task_update_payload).eq('id', str(document_id)).execute()
         if response.data:
             return jsonify(response.data[0]), 200
         return jsonify({"error": "Task document not found"}), 404
@@ -275,7 +275,9 @@ def delete_task_document(task_id, document_id):
             return jsonify({"error": "Employee record not found"}), 404
         employee_id = employee.data[0]['id']
 
-        if g.current_user not in task_assigned_to_ids or created_by != employee_id:
+        print(employee_id, created_by, task_assigned_to_ids)
+
+        if g.current_user not in task_assigned_to_ids and created_by != employee_id:
             return jsonify({"error": "User is not assigned to this task"}), 403
 
         response = g.supabase_user_client.from_('task_documents').delete().eq('id', str(document_id)).execute()
