@@ -3,7 +3,7 @@ from api.v1.views import app_views
 from api.v1.auth import login_required, role_required
 from uuid import UUID
 from pydantic import ValidationError
-from api.v1.services.shift_services import ShiftTypeCreateSchema, ShiftTypeUpdateSchema
+from api.v1.services.hr.shift_services import ShiftTypeCreateSchema, ShiftTypeUpdateSchema
 
 # --- helper function for UUID validation ---
 def is_valid_uuid(uuid_string):

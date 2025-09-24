@@ -5,7 +5,7 @@ from uuid import UUID
 from api.v1.views import app_views
 from pydantic import ValidationError
 from datetime import date
-from api.v1.services.leave_services import (
+from api.v1.services.hr.leave_services import (
     LeaveRequestCreateSchema,
     LeaveRequestUpdateSchema,
     LeaveBalanceUpdateSchema,

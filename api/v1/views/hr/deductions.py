@@ -4,7 +4,7 @@ from uuid import UUID
 from api.v1.views import app_views
 from pydantic import ValidationError
 
-from api.v1.services.payroll_services import (
+from api.v1.services.hr.payroll_services import (
     DeductionCreateSchema,
     DeductionUpdateSchema,
     is_valid_uuid,

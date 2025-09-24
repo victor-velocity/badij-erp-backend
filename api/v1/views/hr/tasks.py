@@ -5,8 +5,8 @@ from uuid import UUID
 from datetime import datetime
 from pydantic import ValidationError
 from flask_cors import cross_origin
-from api.v1.services.task_services import TaskCreateSchema, TaskUpdateSchema
-from api.v1.services.document_services import (
+from api.v1.services.hr.task_services import TaskCreateSchema, TaskUpdateSchema
+from api.v1.services.hr.document_services import (
     TaskDocumentCreateSchema,
     TaskDocumentUpdateSchema
 )

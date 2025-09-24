@@ -2,7 +2,7 @@ from flask import g, current_app, jsonify, request
 from api.v1.views import app_views
 from api.v1.auth import login_required, role_required
 from pydantic import ValidationError
-from api.v1.services.payroll_services import (
+from api.v1.services.hr.payroll_services import (
     get_employees_payment_data,
     generate_employee_payment
 )

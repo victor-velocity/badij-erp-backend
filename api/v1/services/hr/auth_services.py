@@ -2,8 +2,8 @@ from typing import Optional, Dict, Any
 from uuid import UUID
 from supabase import Client
 from flask import g, current_app
-from api.v1.services.employee_services import (EmployeeCreateSchema)
-from api.v1.services.payroll_services import (
+from api.v1.services.hr.employee_services import (EmployeeCreateSchema)
+from api.v1.services.hr.payroll_services import (
     SalaryComponentCreateSchema
 )
 from pydantic import ValidationError

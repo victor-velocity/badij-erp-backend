@@ -1,7 +1,7 @@
 from flask import current_app, request, jsonify, g
 from api.v1.auth import login_required, role_required, service_supabase_client
 from api.v1.views import app_views
-from api.v1.services.payroll_services import (
+from api.v1.services.hr.payroll_services import (
     DeductionCreateSchema,
     DeductionUpdateSchema,
     DefaultChargeCreateSchema,

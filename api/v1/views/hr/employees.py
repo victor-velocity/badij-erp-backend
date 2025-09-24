@@ -5,15 +5,15 @@ from api.v1.views import app_views
 import traceback
 from pydantic import ValidationError
 import datetime
-from api.v1.services.document_services import (
+from api.v1.services.hr.document_services import (
     create_employee_document as employee_document_service,
     EmployeeDocumentUpdateSchema
 )
-from api.v1.services.auth_services import (
+from api.v1.services.hr.auth_services import (
     create_auth_user_and_employee,
     update_auth_user_role,
 )
-from api.v1.services.employee_services import (
+from api.v1.services.hr.employee_services import (
     EmployeeUpdateSchema,
     ALLOWED_ROLES,
 )

@@ -10,3 +10,7 @@ from api.v1.views.hr import tasks
 from api.v1.views.hr import defaults
 from api.v1.views.hr import deductions
 from api.v1.views.hr import employee_payments
+from api.v1.views.inventories import products
+from api.v1.views.inventories import components
+from api.v1.views.inventories import suppliers
+from api.v1.views.inventories import stocks
