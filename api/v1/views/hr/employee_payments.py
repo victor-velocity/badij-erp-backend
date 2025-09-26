@@ -4,7 +4,8 @@ from api.v1.auth import login_required, role_required
 from pydantic import ValidationError
 from api.v1.services.hr.payroll_services import (
     get_employees_payment_data,
-    generate_employee_payment
+    generate_employee_payment,
+    employee_payment_record
 )
 from datetime import datetime
 from uuid import UUID
@@ -124,14 +125,20 @@ def create_bulk_employee_payments():
             "message": str(e)
         }), 500
 
-# #fetch user payroll
-# @app_views.route('/employee_payments/payroll/<uuid:employee_id>', methods=['GET'])
-# @login_required
-# @role_required(['super_admin', 'hr_manager'])
-# def get_employee_payroll(employee_id: str):
-#     """Fetch payroll details for a specific employee."""
-#     try:
-#         if not is_valid_uuid(employee_id):
-#             return jsonify({"error": "Invalid employee ID format"}), 400
+#fetch user payroll
+@app_views.route('/employee_payments/payroll/<uuid:employee_id>', methods=['GET'])
+@login_required
+@role_required(['super_admin', 'hr_manager'])
+def get_employee_payroll(employee_id: str):
+    """Fetch payroll details for a specific employee."""
+    try:
+        if not is_valid_uuid(employee_id):
+            return jsonify({"error": "Invalid employee ID format"}), 400
 
-       
+        payroll_data = employee_payment_record(employee_id)
+        if not payroll_data:
+            return jsonify([]), 204
+        return jsonify(payroll_data), 200
+    except Exception as e:
+        current_app.logger.error(f"Error fetching employee payroll: {str(e)}")
+        return jsonify({"error": str(e)}), 500

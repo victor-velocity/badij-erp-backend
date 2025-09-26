@@ -221,3 +221,24 @@ def generate_employee_payment(employee_id: str, period: str, created_by: str, ne
         
         current_app.logger.error(f"Error generating payment for employee {employee_id}: {str(e)}")
         raise e
+
+
+def employee_payment_records(employee_id: str):
+    """Fetch all payment records for a specific employee and associated deductions for each payment"""
+    try:
+        payments_response = g.supabase_user_client.from_('payment_history').select('*').eq('employee_id', employee_id).order('payment_date', desc=True).execute()
+        if not payments_response.data:
+            return []
+
+        payment_records = payments_response.data
+
+        for payment in payment_records:
+            deductions_response = g.supabase_user_client.from_('deductions').select('*').eq('payment_history_id', payment['id']).execute()
+            payment['deductions'] = deductions_response.data if deductions_response.data else []
+
+        return payment_records
+
+    except Exception as e:
+        traceback.print_exc()
+        current_app.logger.error(f"Error fetching payment records for employee {employee_id}: {str(e)}")
+        raise e
