@@ -235,7 +235,6 @@ def employee_payment_records(employee_id: str):
         for payment in payment_records:
             deductions_response = g.supabase_user_client.from_('deductions').select('*').eq('payment_history_id', payment['id']).execute()
             payment['deductions'] = deductions_response.data if deductions_response.data else []
-
         return payment_records
 
     except Exception as e:
