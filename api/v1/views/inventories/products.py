@@ -243,8 +243,8 @@ def add_component_to_product_bom(product_id):
             
             # Add the component to the product's BOM
             bom_data = {
-                "product_id": product_id,
-                "component_id": data['component_id'],
+                "product_id": str(product_id),
+                "component_id": str(data['component_id']),
                 "quantity": data['quantity']
             }
             new_bom_item = g.supabase_user_client.from_('bom').insert(bom_data).execute()
