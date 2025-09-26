@@ -7,7 +7,7 @@ class ProductsCreateScheme(BaseModel):
     description: Optional[str] = None
     price: float
     stock_quantity: Optional[int] = Field(default=0)
-    supplier_id: str
+    product_image: Optional[str] = None
     type: Optional[Literal['multi_part', 'single_piece']] = Field(default='single_piece')
 
     class Config:
@@ -19,7 +19,8 @@ class ProductsUpdateScheme(BaseModel):
     description:  Optional[str] = None
     price:  Optional[float] = None
     stock_quantity:  Optional[int] = None
-    supplier_id:  Optional[str] = None
+    product_image: Optional[str] = None
+    type: Optional[Literal['multi_part', 'single_piece']] = None
 
     class Config:
         extra = "forbid"

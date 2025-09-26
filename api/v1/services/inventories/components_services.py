@@ -7,6 +7,7 @@ class ComponentCreateSchema(BaseModel):
     description: Optional[str] = None
     stock_quantity: int = Field(default=0)
     sku: str
+    component_image: Optional[str] = None
 
     class Config:
         extra = "forbid"
@@ -16,6 +17,7 @@ class ComponentUpdateSchema(BaseModel):
     description: Optional[str] = None
     stock_quantity: Optional[int] = Field(default=0)
     sku: Optional[str] = None
+    component_image: Optional[str] = None
 
     class Config:
         extra = "forbid"
