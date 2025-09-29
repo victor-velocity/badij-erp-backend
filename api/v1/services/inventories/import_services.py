@@ -7,7 +7,7 @@ class ImportServiceCreateSchema(BaseModel):
     batch_number: str
     received_date: Optional[str] = None
     expected_date: Optional[str] = None
-    status: Optional[Literal['pending', 'completed', 'in_progress']] = 'pending'
+    status: Optional[Literal['in_transit', 'completed', 'processing']] = 'in_transit'
     notes: Optional[str] = None
 
     class Config:
@@ -18,7 +18,7 @@ class ImportServiceUpdateSchema(BaseModel):
     batch_number: Optional[str] = None
     received_date: Optional[str] = None
     expected_date: Optional[str] = None
-    status: Optional[Literal['pending', 'completed', 'in_progress']] = None
+    status: Optional[Literal['in_transit', 'completed', 'processing']] = None
     notes: Optional[str] = None
 
     class Config:

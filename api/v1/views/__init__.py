@@ -15,3 +15,5 @@ from api.v1.views.inventories import components
 from api.v1.views.inventories import suppliers
 from api.v1.views.inventories import stocks
 from api.v1.views.inventories import import_batches
+from api.v1.views.sales import orders
+from api.v1.views.sales import customers
