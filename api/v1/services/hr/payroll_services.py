@@ -95,9 +95,9 @@ def get_employees_payment_data(employee_id: str):
         employees_response = None
 
         if employee_id:
-            employees_response = g.supabase_user_client.table("employees").select("id, first_name, last_name, email, avatar_url, next_due_date, department:department_id(id,name)").eq("id", employee_id).is_('deleted_at', 'null').execute()
+            employees_response = g.supabase_user_client.table("employees").select("id, first_name, last_name, email, avatar_url, next_due_date, department:department_id(id,name)").eq("id", employee_id).ne('status', 'terminated').execute()
         else:
-            employees_response = g.supabase_user_client.table("employees").select("id, first_name, last_name, email, avatar_url, next_due_date, department:department_id(id,name)").is_('deleted_at', 'null').execute()
+            employees_response = g.supabase_user_client.table("employees").select("id, first_name, last_name, email, avatar_url, next_due_date, department:department_id(id,name)").ne('status', 'terminated').execute()
         if employees_response.data:
             employee_details = employees_response.data
 
@@ -156,6 +156,7 @@ def generate_employee_payment(employee_id: str, period: str, created_by: str, ne
     """
     payment_response = None
     deduction_ids = []
+    total_deductions = 0.0
     try:
         existing_payments = g.supabase_user_client.from_('payment_history').select('id, employee_id, payment_date, month_year, gross_salary, total_deductions, net_salary').eq("employee_id", employee_id).eq("month_year", period).execute()
         if existing_payments.data:
@@ -164,12 +165,17 @@ def generate_employee_payment(employee_id: str, period: str, created_by: str, ne
         salary_response = g.supabase_user_client.from_('salary_components').select('id, base_salary, bonus, incentives').eq('employee_id', employee_id).is_('end_date', 'null').execute()
         gross_salary = sum(float(s['base_salary']) + float(s['bonus']) + float(s['incentives']) for s in salary_response.data) if salary_response.data else 0.0
 
-        deductions_response = g.supabase_user_client.from_('unpaid_deductions_by_employee').select("*").eq("employee_id", employee_id).execute()
+        deductions_response = g.supabase_user_client.from_('deductions').select("*, default_charges(penalty_fee)").eq("employee_id", employee_id).eq('status', 'pending').execute()
+        if not deductions_response.data:
+            deductions_response.data = []
 
-        total_deductions = 0.0
-        if deductions_response.data:
-            total_deductions = float(deductions_response.data[0]['total_pardoned_fee'])
-            deduction_ids = deductions_response.data[0]['deduction_ids']
+
+        for deduction in deductions_response.data:
+            total_deductions += float(deduction['instances']) * float(deduction['default_charges']['penalty_fee']) - float(deduction['pardoned_fee'])
+            deduction_ids.append(deduction['id'])
+        # if deductions_response.data:
+        #     total_deductions = float(deductions_response.data[0]['total_pardoned_fee'])
+        #     deduction_ids = deductions_response.data[0]['deduction_ids']
 
         net_salary = gross_salary - total_deductions
 
