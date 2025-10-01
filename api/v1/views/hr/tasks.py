@@ -38,10 +38,10 @@ def get_tasks():
         current_user = g.supabase_user_client.from_('employees').select('id').eq('user_id', g.current_user).is_('deleted_at', 'null').execute()
         if not current_user.data:
             return jsonify({"error": "Current user not found"}), 400
-        
+        employee_id = current_user.data[0]['id']
         response = g.supabase_user_client.from_('task_assignments').select(
-            ", tasks(*) employees(id, first_name, last_name, email, avatar_url)"
-        ).eq('employee_id', str(current_user.data[0]['id'])).execute()
+            "tasks(*) employees(id, first_name, last_name, email, avatar_url)"
+        ).eq('employee_id', str(employee_id)).execute()
         if response.data:
             return jsonify(response.data), 200
 
