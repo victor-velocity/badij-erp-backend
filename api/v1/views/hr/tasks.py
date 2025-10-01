@@ -39,9 +39,11 @@ def get_tasks():
         if not current_user.data:
             return jsonify({"error": "Current user not found"}), 400
         employee_id = current_user.data[0]['id']
-        response = g.supabase_user_client.from_('task_assignments').select(
-            "tasks(*) employees(id, first_name, last_name, email, avatar_url)"
-        ).eq('employee_id', str(employee_id)).execute()
+        print('employee id',employee_id)
+        response = g.supabase_user_client.from_('tasks').select(
+            "*, task_assignments!inner(*, employees(id, first_name, last_name, email, avatar_url)), task_documents(*)"
+        ).eq('task_assignments.employee_id', str(employee_id)).execute()
+        print(response)
         if response.data:
             return jsonify(response.data), 200
 
