@@ -24,7 +24,7 @@ def get_all_products():
        
         department = user.data[0]['department']['name']
         print(department)
-        if department == 'warehouse' or g.user_role == 'super_admin':
+        if department in ['warehouse', 'sales']  or g.user_role == 'super_admin':
             products = g.supabase_user_client.from_('products').select('product_id, sku,name, description, price, created_at, product_image').execute()
             if products.data:
                 return jsonify({
@@ -57,7 +57,7 @@ def get_product(product_id):
         user = g.supabase_user_client.from_('employees').select('department:department_id(name)').eq('user_id', g.current_user).execute()
         department = user.data[0]['department']['name']
         if department == 'warehouse' or g.user_role == 'super_admin':
-            product = g.supabase_user_client.from_('products').select('product_id, sku,name, description, price,  created_at, product_image').eq('product_id', product_id).execute()
+            product = g.supabase_user_client.from_('products').select('product_id, sku,name, description, price, created_at, product_image').eq('product_id', product_id).execute()
             if product.data:
                 return jsonify({
                     "status": "success",

@@ -26,7 +26,7 @@ def fetch_orders():
                 "status": "error",
                 "message": "You do not have permission to perform this action"
             }), 403
-        orders = g.supabase_user_client.from_('orders').select('* order_details(product_id(name, price), quantity)').execute()
+        orders = g.supabase_user_client.from_('orders').select('*, order_details(product_id(name, price), quantity)').execute()
         if not orders.data:
             return jsonify({
                 "status": "success",
@@ -56,7 +56,7 @@ def fetch_order(order_id):
     Retrieve a specific sales order by ID.
     """
     try:
-        order = g.supabase_user_client.from_('orders').select('* order_details(product_id(name, price), quantity)').eq('order_id', order_id).execute()
+        order = g.supabase_user_client.from_('orders').select('*, order_details(product_id(name, price), quantity)').eq('order_id', order_id).execute()
         if not order.data:
             return jsonify({
                 "status": "success",
