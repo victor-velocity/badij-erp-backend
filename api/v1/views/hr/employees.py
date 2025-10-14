@@ -76,6 +76,22 @@ def get_employee(employee_id):
         return jsonify({"error": str(e)}), 500
 
 
+# get employees by department
+@app_views.route('/employees/department/<uuid:department_id>', methods=['GET'])
+@login_required
+@role_required(['super_admin', 'hr_manager', 'manager'])
+def get_employees_by_department(department_id):
+    if not is_valid_uuid(str(department_id)):
+        return jsonify({"error": "Invalid department ID format"}), 400
+    try:
+        response = g.supabase_user_client.from_('employees').select('*, departments(name), shift_types(name, start_time, end_time)').eq('department_id', str(department_id)).is_('deleted_at', 'null').execute()
+        if response.data:
+            return jsonify(response.data), 200
+        return jsonify({"message": "No employees found in this department"}), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
 @app_views.route('/employees/', methods=['POST'])
 @login_required
 @role_required(['super_admin', 'hr_manager'])
