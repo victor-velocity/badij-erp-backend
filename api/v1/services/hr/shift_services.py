@@ -11,3 +11,14 @@ class ShiftTypeCreateSchema(BaseModel):
     name: str
     start_time: str
     end_time: str
+
+class ShiftScheduleCreateSchema(BaseModel):
+    employee_id: str
+    shift_type_id: str
+    start_date: str
+    end_date: str
+
+class ShiftScheduleUpdateSchema(BaseModel):
+    start_date: Optional[str]
+    end_date: Optional[str]
+    shift_type: Optional[str]

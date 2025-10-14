@@ -9,21 +9,23 @@ import time
 class OrderCreateSchema(BaseModel):
     customer_id: str
     delivery_date: Optional[str] = None
-    status: Optional[Literal['pending', 'shipped', 'delivered', 'processing', 'canceled']] = 'pending'
+    status: Optional[Literal['pending', 'shipped', 'delivered', 'processing', 'canceled', 'unpaid']] = 'unpaid'
     total_amount: float
     dispatch_address: str
     phone_number: str
     notes: Optional[str] = None
+    additional_costs: Optional[float] = 0.0
     
 
 class OrderUpdateSchema(BaseModel):
     customer_id: Optional[str] = None
     delivery_date: Optional[str] = None
-    status: Optional[Literal['pending', 'shipped', 'delivered', 'processing', 'canceled']] = None
+    status: Optional[Literal['pending', 'shipped', 'delivered', 'processing', 'canceled', 'unpaid']] = None
     total_amount: Optional[float] = None
     dispatch_address: Optional[str] = None
     phone_number: Optional[str] = None
     notes: Optional[str] = None
+    additional_costs: Optional[float] = None
 
     class Config:
         extra = "forbid"
@@ -49,6 +51,6 @@ def generate_unique_order_number(prefix: str = "ORD") -> str:
     random_part = ''.join(secrets.choice(characters) for _ in range(6))
 
     # 3. Combine components
-    order_number = f"{prefix}-{timestamp_ms}-{random_part}"
+    order_number = f"{prefix}{timestamp_ms}-{random_part}"
     
     return order_number
