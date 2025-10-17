@@ -17,3 +17,6 @@ from api.v1.views.inventories import stocks
 from api.v1.views.inventories import import_batches
 from api.v1.views.sales import orders
 from api.v1.views.sales import customers
+from api.v1.views.hr.knowledge_sharing import modules
+from api.v1.views.hr.knowledge_sharing import lessons
+from api.v1.views.hr.knowledge_sharing import questions

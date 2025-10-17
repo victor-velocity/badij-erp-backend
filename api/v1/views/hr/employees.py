@@ -42,7 +42,7 @@ def get_employeee():
     """
     try:
         if g.user_role == 'user':
-            response = g.supabase_user_client.from_('employees').select('*, departments(name), shift_types(name, start_time, end_time), employee_documents!employee_documents_employee_id_fkey(id, name, url, type, category, created_at)').eq('user_id', str(g.current_user)).execute()
+            response = g.supabase_user_client.from_('employees').select('*, departments(name), shift_types(name, start_time, end_time), employee_documents!employee_documents_employee_id_fkey(id, name, url, type, category, created_at)').eq('user_id', str(g.current_user)).is_('deleted_at', 'null').execute()
             if not response.data:
                 return jsonify({"message": "No employee record found for current user."}), 404
             return jsonify(**response.data[0], role=g.user_role), 200
@@ -130,7 +130,8 @@ def create_employee():
         print(f"Error creating employee: {str(e)}")
         #catch any other exceptions and return a generic error message
         return jsonify({"error": str(e)}), 500
-    
+
+
     
 @app_views.route('/employees/<uuid:employee_id>', methods=['PUT'])
 @login_required
@@ -210,6 +211,7 @@ def update_employee(employee_id):
     except Exception as e:
         print(e)
         return jsonify({"error": "Internal Error", "details": str(e)}), 500
+
 
 
 @app_views.route('/employees/<uuid:employee_id>', methods=['DELETE'])
