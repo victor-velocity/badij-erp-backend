@@ -72,9 +72,11 @@ def add_new_stock(data: dict):
 
     stock_data = validate_stock.model_dump()
     all_stocks = [stock_data.copy() for _ in range(data['boxes_count'])]
+    all_barcodes = set()
     for stock in all_stocks:
          stock['barcode'] = generate_barcode(sku, batch_number)
-    
+         all_barcodes.add(stock['barcode'])
+
     response = g.supabase_user_client.from_('boxes').insert(all_stocks).execute()
     if response.data and len(response.data) == data['boxes_count']:
         # g.supabase_user_client.rpc(update_prod) #add function to update product stock
@@ -99,7 +101,7 @@ def add_new_stock(data: dict):
         if not create_transaction.data:
             raise Exception("Failed to create inventory transaction")
 
-        return create_transaction.data
+        return {response: create_transaction.data, "barcodes": list(all_barcodes)}
     
     raise Exception("Failed to add new stock")
 
