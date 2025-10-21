@@ -173,11 +173,6 @@ class EmployeeKPIAssignmentUpdateSchema(BaseModel):
     reviewed_at: Optional[str] = None
     updated_at: Optional[str] = None
 
-    @validator('kpi_id', 'employee_id', 'reviewed_by')
-    def validate_uuid_fields(cls, v: Optional[str]) -> Optional[str]:
-        if v is None:
-            return v
-        return validate_uuid(v)
 
     @validator('evidence_url')
     def validate_url(cls, v: Optional[str]) -> Optional[str]:
