@@ -267,7 +267,7 @@ def fetch_inventory_transactions():
     try:
         user = g.supabase_user_client.from_('employees').select('department:department_id(name)').eq('user_id', g.current_user).execute()
         department = user.data[0]['department']['name']
-        if department in ['warehouse', 'sales'] or g.user_role == 'super_admin':
+        if department in ['warehouse'] or g.user_role == 'super_admin':
             try:
                 transactions = []
                 if g.user_role == 'user':
@@ -386,43 +386,3 @@ def fetch_barcodes_by_transaction(transaction_id):
         }), 500 
 
     
-#fetch all transactions history
-@app_views.route('/inventory/transactions/', methods=['GET'], strict_slashes=False)
-@role_required(['super_admin', 'manager", "user'])
-@login_required
-def fetch_inventory_transactions():
-    """
-    Retrieve all inventory transactions.
-    """
-    try:
-        user = g.supabase_user_client.from_('employees').select('department:department_id(name)').eq('user_id', g.current_user).execute()
-        department = user.data[0]['department']['name']
-        if department in ['warehouse'] or g.user_role == 'super_admin':
-            try:
-                transactions = []
-                if g.user_role == 'user':
-                    transactions = g.service_supabase_client.from_('inventory_transactions').select('*').eq('created_by', user.data[0]['id']).order('transaction_date', desc=True).execute()
-                else:
-                    transactions = g.service_supabase_client.from_('inventory_transactions').select('*').order('transaction_date', desc=True).execute()
-                return jsonify({
-                    "status": "success",
-                    "data": transactions.data
-                }), 200
-            except Exception as e:
-                current_app.logger.error(f"Error fetching inventory transactions: {str(e)}")
-                traceback.print_exc()
-                return jsonify({
-                    "status": "error",
-                    "message": str(e)
-                }), 500
-        return jsonify({
-            "status": "error",
-            "message": "You do not have permission to perform this action"
-        }), 403
-        
-    except Exception as e:
-        traceback.print_exc()
-        return jsonify({
-            "status": "error",
-            "message": str(e)
-        }), 500
