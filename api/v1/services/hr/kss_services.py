@@ -25,12 +25,14 @@ class LessonUpdateSchema(BaseModel):
 
 # Assignment Schemas
 class AssignmentCreateSchema(BaseModel):
-    target_type: Literal['department', 'role', 'all']
-    target_value: str = Field(..., min_length=1)
+    role: Literal['super_admin', 'hr_manager', 'manager', 'user'] = 'user'
+    assignment_type: Literal['department', 'role'] = 'department'
+    department_id: Optional[str] = None
 
 class AssignmentUpdateSchema(BaseModel):
-    target_type: Optional[Literal['department', 'role', 'all']] = None
-    target_value: Optional[str] = Field(None, min_length=1)
+    role: Optional[Literal['super_admin', 'hr_manager', 'manager', 'user']] = None
+    assignment_type: Optional[Literal['department', 'role']] = None
+    department_id: Optional[str] = None
 
 # Employee Lesson Progress Schemas
 class EmployeeLessonProgressCreateSchema(BaseModel):

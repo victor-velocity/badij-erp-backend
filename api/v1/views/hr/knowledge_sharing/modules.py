@@ -23,6 +23,39 @@ get create, update and delete employee lesson progress
 The Idea
 """
 
+@app_views.route('/kss/modules', methods=['GET'])
+@login_required
+@role_required(['hr_manager', 'super_admin', 'employee', 'manager'])
+def get_modules():
+    """Get all modules"""
+    try:
+        if g.user_role in ['hr_manager', 'super_admin']:
+            modules = g.supabase_user_client.from_('modules').select('*, lessons(*)').execute()
+        elif g.user_role == 'manager':
+            # Get modules assigned to manager's role or department
+            employee = g.supabase_user_client.from_('employees').select('department:department_id(name)').eq('user_id', g.current_user).is_('deleted_at', 'null').execute()
+            employee_department_id = employee.data[0]['department']['id']  # Adjusted to access nested department ID
+            modules_assignment = g.supabase_user_client.from_('modules_assignments').select('module_id').or_(f"department_id.eq.{employee_department_id},role_id.eq.manager").execute()
+            assigned_module_ids = [assignment['module_id'] for assignment in modules_assignment.data]
+            modules = g.supabase_user_client.from_('modules').select('*, lessons(*)').in_('id', assigned_module_ids).execute()
+        else:
+            # Employee case: Get modules assigned to employee's department or non-manager roles
+            employee = g.supabase_user_client.from_('employees').select('department:department_id(name, id)').eq('user_id', g.current_user).is_('deleted_at', 'null').execute()
+            employee_department_id = employee.data[0]['department']['id']  # Access nested department ID
+
+            # Query modules_assignments where either department_id matches or role_id matches (excluding manager role)
+            modules_assignment = g.supabase_user_client.from_('modules_assignments').select('module_id').or_(
+                f"department_id.eq.{employee_department_id},and(role_id.eq.{g.user_role},role_id.neq.manager)"
+            ).execute()
+
+            assigned_module_ids = [assignment['module_id'] for assignment in modules_assignment.data]
+            modules = g.supabase_user_client.from_('modules').select('*, lessons(*)').in_('id', assigned_module_ids).execute()
+        
+        return jsonify(modules.data), 200
+    except Exception as e:
+        current_app.logger.error(f"Unexpected error: {str(e)}")
+        return jsonify({"error": str(e)}), 500
+
 @app_views.route('/kss/modules', methods=['POST'])
 @login_required
 @role_required(['hr_manager', 'super_admin'])
