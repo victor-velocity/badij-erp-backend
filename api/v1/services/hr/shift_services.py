@@ -21,4 +21,4 @@ class ShiftScheduleCreateSchema(BaseModel):
 class ShiftScheduleUpdateSchema(BaseModel):
     start_date: Optional[str]
     end_date: Optional[str]
-    shift_type: Optional[str]
+    shift_type_id: Optional[str]
