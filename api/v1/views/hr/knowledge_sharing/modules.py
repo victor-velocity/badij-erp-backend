@@ -25,7 +25,7 @@ The Idea
 
 @app_views.route('/kss/modules', methods=['GET'])
 @login_required
-@role_required(['hr_manager', 'super_admin', 'employee', 'manager'])
+@role_required(['hr_manager', 'super_admin', 'user', 'employee', 'manager'])
 def get_modules():
     """Get all modules"""
     try:
@@ -124,6 +124,21 @@ def delete_module(module_id):
         return jsonify({"error": str(e)}), 500
 
 
+@app_views.route('/kss/modules/<uuid:module_id>/assignments', methods=['GET'])
+@login_required
+@role_required(['hr_manager', 'super_admin', 'user', 'employee', 'manager'])
+def get_module_assignments(module_id):
+    try:
+        assignments = g.supabase_user_client.from_('module_assignments')\
+            .select('*')\
+            .eq('module_id', str(module_id))\
+            .execute()
+        return jsonify(assignments.data), 200
+    except Exception as e:
+        current_app.logger.error(f"Error fetching assignments: {str(e)}")
+        return jsonify({"error": str(e)}), 500
+
+
 @app_views.route('kss/modules/<uuid:module_id>/assignments', methods=['POST'])
 @login_required
 @role_required(['hr_manager', 'super_admin'])
@@ -191,7 +206,7 @@ def track_lesson_progress(lesson_id):
 # check if all the lessons are completed for a module
 @app_views.route('/kss/modules/<uuid:module_id>/completion', methods=['GET'])
 @login_required
-@role_required(['hr_manager', 'super_admin', 'user', 'manager'])
+@role_required(['hr_manager', 'super_admin', 'user', 'employee', 'manager'])
 def check_module_completion(module_id):
     data = request.get_json()
     try:
