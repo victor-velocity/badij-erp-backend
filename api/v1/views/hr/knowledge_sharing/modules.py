@@ -9,7 +9,7 @@ from api.v1.services.hr.kss_services import (
     AssignmentCreateSchema, AssignmentUpdateSchema,
     EmployeeLessonProgressCreateSchema, EmployeeLessonProgressUpdateSchema
 )
-
+import traceback
 
 """
 endpoints for HR Manager to manage Knowledge Sharing System (KSS)
@@ -33,7 +33,8 @@ def get_modules():
             modules = g.supabase_user_client.from_('modules').select('*, lessons(*)').execute()
         elif g.user_role == 'manager':
             # Get modules assigned to manager's role or department
-            employee = g.supabase_user_client.from_('employees').select('department:department_id(name)').eq('user_id', g.current_user).is_('deleted_at', 'null').execute()
+            employee = g.supabase_user_client.from_('employees').select('department:department_id(id, name)').eq('user_id', g.current_user).is_('deleted_at', 'null').execute()
+            print('employee ===== ', employee)
             employee_department_id = employee.data[0]['department']['id']  # Adjusted to access nested department ID
             module_assignments = g.supabase_user_client.from_('module_assignments').select('module_id').or_(f"department_id.eq.{employee_department_id},role.eq.manager").execute()
             assigned_module_ids = [assignment['module_id'] for assignment in module_assignments.data]
@@ -53,6 +54,7 @@ def get_modules():
         
         return jsonify(modules.data), 200
     except Exception as e:
+        traceback.print_exc()
         current_app.logger.error(f"Unexpected error: {str(e)}")
         return jsonify({"error": str(e)}), 500
 
