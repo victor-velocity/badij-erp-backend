@@ -9,6 +9,20 @@ from api.v1.services.hr.kpi_services import (
 )
 
 
+#get all employee kpi assignments
+@app_views.route('/hr/kpi/employee-assignments/<uuid:employee_id>', methods=['GET'])
+@login_required
+@role_required(['hr_manager', 'super_admin', 'manager', 'user'])
+def get_employee_kpi_assignments(employee_id):
+    """Get all Employee KPI Assignments for a specific employee
+    """
+    try:
+        response = g.supabase_user_client.from_('employee_kpi_assignments').select('*, kpi_id(title, description, weight, target_type, target_value, active, created_at)').eq('employee_id', str(employee_id)).eq('kpi_id.active', 'TRUE').execute()
+        return jsonify({"assignments": response.data}), 200
+    except Exception as e:
+        current_app.logger.error(f"Unexpected error: {str(e)}")
+        return jsonify({"error": str(e)}), 500
+
 #create employee kpi assignment
 @app_views.route('/hr/kpi/employee-assignments', methods=['POST'])
 @login_required

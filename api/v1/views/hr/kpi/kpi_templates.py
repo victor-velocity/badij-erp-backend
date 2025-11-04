@@ -15,12 +15,32 @@ from api.v1.services.hr.kpi_services import (
 #get all kpi templates
 @app_views.route('/hr/kpi/templates', methods=['GET'])
 @login_required
-@role_required(['hr_manager', 'super_admin', 'manager', 'employee'])
+@role_required(['hr_manager', 'super_admin'])
 def get_kpi_templates():
-    """Get all KPI templates"""
+    """Get all KPI templates and the role assignments"""
     try:
-        templates = g.supabase_user_client.from_('kpi_templates').select('*').execute()
-        return jsonify(templates.data), 200
+        if g.user_role in ['hr_manager', 'super_admin']:
+            templates = g.supabase_user_client.rpc('get_kpi_assignments_with_names').execute()
+        else:
+            templates = g.supabase_user_client.from_('kpi_templates').select('*').execute() 
+        return jsonify({"templates": templates.data}), 200
+    
+    except Exception as e:
+        current_app.logger.error(f"Unexpected error: {str(e)}")
+        return jsonify({"error": str(e)}), 500
+
+#get kpi template by id
+@app_views.route('/hr/kpi/templates/<uuid:template_id>', methods=['GET'])
+@login_required
+@role_required(['hr_manager', 'super_admin', 'manager', 'user'])
+def get_kpi_template(template_id):
+    """Get a KPI template by ID
+    """
+    try:
+        response = g.supabase_user_client.from_('kpi_templates').select('*').eq('kpi_id', str(template_id)).execute()
+        if response.data:
+            return jsonify(response.data[0]), 200
+        return jsonify({"error": "KPI template not found"}), 404
     except Exception as e:
         current_app.logger.error(f"Unexpected error: {str(e)}")
         return jsonify({"error": str(e)}), 500
