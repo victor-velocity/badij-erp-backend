@@ -95,9 +95,9 @@ def get_employees_payment_data(employee_id: str):
         employees_response = None
 
         if employee_id:
-            employees_response = g.supabase_user_client.table("employees").select("id, first_name, last_name, email, avatar_url, next_due_date, department:department_id(id,name)").eq("id", employee_id).ne('status', 'terminated').execute()
+            employees_response = g.supabase_user_client.table("employees").select("id, first_name, last_name, email, avatar_url, next_due_date, department:department_id(id,name)").eq("id", employee_id).neq('employment_status', 'terminated').execute()
         else:
-            employees_response = g.supabase_user_client.table("employees").select("id, first_name, last_name, email, avatar_url, next_due_date, department:department_id(id,name)").ne('status', 'terminated').execute()
+            employees_response = g.supabase_user_client.table("employees").select("id, first_name, last_name, email, avatar_url, next_due_date, department:department_id(id,name)").neq('employment_status', 'terminated').execute()
         if employees_response.data:
             employee_details = employees_response.data
 
