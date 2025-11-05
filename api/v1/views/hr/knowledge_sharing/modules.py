@@ -210,12 +210,11 @@ def track_lesson_progress(lesson_id):
 @login_required
 @role_required(['hr_manager', 'super_admin', 'user', 'employee', 'manager'])
 def check_module_completion(module_id):
-    data = request.get_json()
     try:
-        employee_id = data.get('employee_id')
+        employee_id = request.args.get('employee_id')
         if not employee_id:
             return jsonify({"error": "Missing employee_id"}), 400
-
+        
         # Fetch all lessons for the module
         lessons_response = g.supabase_user_client.from_('lessons').select('id').eq('module_id', str(module_id)).execute()
         if not lessons_response.data:
