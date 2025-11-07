@@ -194,7 +194,7 @@ def submit_question_answer():
                 "module_id": module_id,
                 "score": round(score_percentage, 2),
                 "passed": passed,
-                "attempt_date": attempt_date
+                "completion_date": attempt_date
             },
             on_conflict="employee_id,module_id"
         ).execute()
