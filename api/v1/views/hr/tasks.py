@@ -27,7 +27,7 @@ def is_valid_uuid(uuid_string):
 def get_tasks():
     try:
         """Task """
-        if g.user_role in ['super_admin', 'hr_manager']:
+        if g.user_role in ['super_admin', 'hr_manager', 'manager']:
             response = g.supabase_user_client.from_('tasks').select(
                 "*, task_assignments(*, employees(id, first_name, last_name, email, avatar_url)), task_documents(*)"
             ).execute()
