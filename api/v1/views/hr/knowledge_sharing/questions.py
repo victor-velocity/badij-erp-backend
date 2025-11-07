@@ -186,9 +186,9 @@ def submit_question_answer():
         score_percentage = (correct_count / total_questions) * 100 if total_questions else 0
         passed = score_percentage >= 70.0
 
-        # Save results
-        g.supabase_user_client.from_('employee_question_answers').insert(question_answer_records).execute()
-        g.supabase_user_client.from_('employee_test_results').upsert(
+
+        g.supabase_user_client.table('employee_question_answers').insert(question_answer_records).execute()
+        g.supabase_user_client.table('employee_test_results').upsert(
             {
                 "employee_id": employee_id,
                 "module_id": module_id,
@@ -196,7 +196,7 @@ def submit_question_answer():
                 "passed": passed,
                 "attempt_date": attempt_date
             },
-            options={'on_conflict': ['employee_id', 'module_id']}
+            on_conflict="employee_id,module_id"
         ).execute()
 
         return jsonify({
