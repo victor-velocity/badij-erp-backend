@@ -256,37 +256,3 @@ def check_quiz_completion(module_id):
     except Exception as e:
         current_app.logger.error(f"Unexpected error: {str(e)}")
         return jsonify({"status": "error", "message": f"Unexpected error: {str(e)}"}), 500
-
-@app_views.route('/kss/test/completion/<uuid:module_id>', methods=['GET'])
-@login_required
-@role_required(['user', 'manager', 'hr_manager', 'super_admin'])
-def check_quiz_completion(module_id):
-    try:
-        employee_id = g.current_user.get('id')
-        if not employee_id:
-            return jsonify({"status": "error", "message": "User ID not found"}), 400
-
-        result = (
-            g.supabase_user_client.table('employee_test_results')
-            .select('score', 'passed', 'completion_date')
-            .eq('employee_id', employee_id)
-            .eq('module_id', str(module_id))
-            .limit(1)
-            .execute()
-        )
-
-        if result.data:
-            return jsonify({
-                "status": "success",
-                "completed": True,
-                **result.data[0]
-            }), 200
-        else:
-            return jsonify({
-                "status": "success",
-                "completed": False
-            }), 200
-
-    except Exception as e:
-        current_app.logger.error(f"Error: {str(e)}")
-        return jsonify({"status": "error", "message": str(e)}), 500
