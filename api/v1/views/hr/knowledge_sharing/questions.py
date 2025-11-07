@@ -188,18 +188,16 @@ def submit_question_answer():
 
         # Save results
         g.supabase_user_client.from_('employee_question_answers').insert(question_answer_records).execute()
-        g.supabase_user_client.from_('employee_test_results') \
-        .upsert(
+        g.supabase_user_client.from_('employee_test_results').upsert(
             {
                 "employee_id": employee_id,
                 "module_id": module_id,
                 "score": round(score_percentage, 2),
                 "passed": passed,
                 "attempt_date": attempt_date
-            }
-        ) \
-        .on_conflict('employee_id,module_id') \
-        .execute()
+            },
+            options={'on_conflict': ['employee_id', 'module_id']}
+        ).execute()
 
         return jsonify({
             "status": "success",
