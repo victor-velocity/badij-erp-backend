@@ -23,7 +23,7 @@ app.config.from_object(Config)
 CORS(
     app,
     resources={
-        r"/api/v1/*": {
+        r"/*": {
             "origins": ["http://localhost:3000"],  # Add more in production
             "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
             "allow_headers": ["Content-Type", "Authorization"],
