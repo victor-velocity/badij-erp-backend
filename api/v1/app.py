@@ -15,20 +15,7 @@ load_dotenv()  # Load environment variables from .env file
 logging.basicConfig(filename='app.log', level=logging.DEBUG, format='%(asctime)s - %(levelname)s %(name)s %(threadName)s - %(message)s')
 app = Flask(__name__)
 app.config.from_object(Config)
-CORS(
-    app,
-    resources={r"/api/v1/*": {
-        "origins": [
-            "http://localhost:3000",
-            "https://madisonjay-frontend.vercel.app",
-        ],
-        "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-        "allow_headers": ["Content-Type", "Authorization", "X-Refresh-Token"],
-        "supports_credentials": True,
-        "max_age": 600
-    }},
-    supports_credentials=True
-)
+CORS(app, supports_credentials=True)
 app.url_map.strict_slashes = False 
 app.register_blueprint(app_views)
 app.before_request(load_user_from_jwt)
