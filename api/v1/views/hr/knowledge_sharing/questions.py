@@ -212,3 +212,81 @@ def submit_question_answer():
     except Exception as e:
         current_app.logger.error(f"Unexpected error: {str(e)}")
         return jsonify({"status": "error", "message": f"Unexpected error: {str(e)}"}), 500
+
+@app_views.route('/kss/test/completion/<uuid:module_id>', methods=['GET'])
+@login_required
+@role_required(['user', 'manager', 'hr_manager', 'super_admin'])
+def check_quiz_completion(module_id):
+    """
+    Check if the current user has completed (or attempted) a quiz for a module.
+    Returns: score, passed, completion_date, or null if not taken.
+    """
+    try:
+        employee_id = g.current_user.get('id')  # assuming you set this in login_required
+        if not employee_id:
+            return jsonify({"status": "error", "message": "User ID not found"}), 400
+
+        result = (
+            g.supabase_user_client.table('employee_test_results')
+            .select('score', 'passed', 'completion_date')
+            .eq('employee_id', employee_id)
+            .eq('module_id', str(module_id))
+            .limit(1)
+            .execute()
+        )
+
+        if result.data:
+            return jsonify({
+                "status": "success",
+                "completed": True,
+                "score": result.data[0]['score'],
+                "passed": result.data[0]['passed'],
+                "completion_date": result.data[0]['completion_date']
+            }), 200
+        else:
+            return jsonify({
+                "status": "success",
+                "completed": False,
+                "message": "Quiz not attempted"
+            }), 200
+
+    except PostgrestAPIError as e:
+        current_app.logger.error(f"Supabase error: {str(e)}")
+        return jsonify({"status": "error", "message": f"Database error: {str(e)}"}), 500
+    except Exception as e:
+        current_app.logger.error(f"Unexpected error: {str(e)}")
+        return jsonify({"status": "error", "message": f"Unexpected error: {str(e)}"}), 500
+
+@app_views.route('/kss/test/completion/<uuid:module_id>', methods=['GET'])
+@login_required
+@role_required(['user', 'manager', 'hr_manager', 'super_admin'])
+def check_quiz_completion(module_id):
+    try:
+        employee_id = g.current_user.get('id')
+        if not employee_id:
+            return jsonify({"status": "error", "message": "User ID not found"}), 400
+
+        result = (
+            g.supabase_user_client.table('employee_test_results')
+            .select('score', 'passed', 'completion_date')
+            .eq('employee_id', employee_id)
+            .eq('module_id', str(module_id))
+            .limit(1)
+            .execute()
+        )
+
+        if result.data:
+            return jsonify({
+                "status": "success",
+                "completed": True,
+                **result.data[0]
+            }), 200
+        else:
+            return jsonify({
+                "status": "success",
+                "completed": False
+            }), 200
+
+    except Exception as e:
+        current_app.logger.error(f"Error: {str(e)}")
+        return jsonify({"status": "error", "message": str(e)}), 500
