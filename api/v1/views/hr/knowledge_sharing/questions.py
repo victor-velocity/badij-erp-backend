@@ -9,6 +9,7 @@ from api.v1.services.hr.kss_services import (
     QuestionCreateSchema, QuestionUpdateSchema,
     EmployeeQuestionAnswerCreateSchema
 )
+from datetime import datetime
 
 
 @app_views.route('/kss/questions/<uuid:module_id>', methods=['GET'])
@@ -133,13 +134,16 @@ def submit_question_answer():
     module_id = data['module_id']
     responses = data['responses']
     attempt_date = data.get('attempt_date')
+    if not attempt_date:
+        attempt_date = datetime.utcnow().isoformat()
 
-    # Validate responses structure
-    if not all(isinstance(r, dict) and 'question_id' in r and 'submitted_answer' in r for r in responses):
+    if not all(
+        isinstance(r, dict) and 'question_id' in r and 'submitted_answer' in r
+        for r in responses
+    ):
         return jsonify({"status": "error", "message": "Invalid response format"}), 400
 
     try:
-        # Fetch correct answers
         correct_answers_response = (
             g.supabase_user_client.from_('questions')
             .select('id, question_type, correct_answer')
@@ -152,7 +156,6 @@ def submit_question_answer():
 
         correct_answers = {q['id']: q['correct_answer'] for q in correct_answers_response.data}
 
-        # Process answers and calculate score
         total_questions = len(correct_answers)
         correct_count = 0
         question_answer_records = []
@@ -163,18 +166,18 @@ def submit_question_answer():
                 return jsonify({"status": "error", "message": f"Invalid question_id: {q_id}"}), 400
 
             submitted = str(response['submitted_answer']).strip()
-            is_correct = str(submitted).lower() == str(correct_answers[q_id]).strip().lower()
+            correct_answer = str(correct_answers[q_id]).strip()
+            is_correct = submitted.lower() == correct_answer.lower()
             if is_correct:
                 correct_count += 1
-            
+
             answer_record = EmployeeQuestionAnswerCreateSchema(
-                {
-                "employee_id": employee_id,
-                "module_id": module_id,
-                "question_id": q_id,
-                "submitted_answer": submitted,
-                "is_correct": is_correct
-            }
+                employee_id=employee_id,
+                module_id=module_id,
+                question_id=q_id,
+                submitted_answer=submitted,
+                is_correct=is_correct,
+                attempt_date=attempt_date
             ).model_dump()
 
             question_answer_records.append(answer_record)
