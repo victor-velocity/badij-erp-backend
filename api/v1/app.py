@@ -5,7 +5,6 @@ from api.v1.config import Config
 from flask_cors import CORS
 from os import getenv
 from dotenv import load_dotenv
-from api.v1.config import Config
 from api.v1.auth import load_user_from_jwt, init_supabase_clients, public_supabase_client, service_supabase_client
 import logging
 
