@@ -15,7 +15,14 @@ load_dotenv()  # Load environment variables from .env file
 logging.basicConfig(filename='app.log', level=logging.DEBUG, format='%(asctime)s - %(levelname)s %(name)s %(threadName)s - %(message)s')
 app = Flask(__name__)
 app.config.from_object(Config)
-CORS(app, supports_credentials=True)
+CORS(
+    app,
+    origins=[
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ],
+    supports_credentials=True
+)
 app.url_map.strict_slashes = False 
 app.register_blueprint(app_views)
 app.before_request(load_user_from_jwt)
