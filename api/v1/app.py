@@ -19,9 +19,11 @@ CORS(
     app,
     origins=[
         "http://localhost:3000",
-        "http://127.0.0.1:3000",
+        "http://127.0.0.1:3000", 
     ],
-    supports_credentials=True
+    supports_credentials=True,
+    allow_headers=["Authorization", "Content-Type", "X-Refresh-Token"],
+    methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"]
 )
 app.url_map.strict_slashes = False 
 app.register_blueprint(app_views)
