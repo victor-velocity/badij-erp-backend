@@ -21,3 +21,4 @@ from api.v1.views.hr.knowledge_sharing import modules
 from api.v1.views.hr.knowledge_sharing import lessons
 from api.v1.views.hr.knowledge_sharing import questions
 from api.v1.views.hr.kpi import kpi_templates
+from api.v1.views.hr.kpi import employee_kpi_assignments
