@@ -110,6 +110,18 @@ def delete_kpi_template(template_id):
         return jsonify({"error": str(e)}), 500
 
 
+@app_views.route('/hr/kpi/role-assignments', methods=['GET'])
+@login_required
+@role_required(['hr_manager', 'super_admin'])
+def get_kpi_role_assignments():
+    """Get all KPI role and department assignments"""
+    try:
+        assignments = g.supabase_user_client.from_('kpi_role_assignments').select('*').execute()
+        return jsonify(assignments.data), 200
+    except Exception as e:
+        current_app.logger.error(f"Error fetching KPI assignments: {str(e)}")
+        return jsonify({"error": str(e)}), 500
+
 #create kpi role assignment
 @app_views.route('/hr/kpi/role-assignments', methods=['POST'])
 @login_required

@@ -96,7 +96,7 @@ def delete_shift_type(shift_type_id):
 #view shift schedules history for a specific employee
 @app_views.route('/shift_schedules/employees/<uuid:employee_id>', methods=['GET'])
 @login_required
-@role_required(['super_admin', 'hr_manager', 'manager'])
+@role_required(['super_admin', 'hr_manager', 'manager', 'user'])
 def get_employee_shift_schedule(employee_id):
     if not is_valid_uuid(str(employee_id)):
         return jsonify({"error": "Invalid employee ID format"}), 400

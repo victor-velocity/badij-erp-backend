@@ -222,7 +222,8 @@ def check_quiz_completion(module_id):
     Returns: score, passed, completion_date, or null if not taken.
     """
     try:
-        employee_id = g.current_user.get('id')  # assuming you set this in login_required
+        # FIX: g.current_user is likely a string (user ID), not a dict
+        employee_id = g.current_user
         if not employee_id:
             return jsonify({"status": "error", "message": "User ID not found"}), 400
 
@@ -254,5 +255,5 @@ def check_quiz_completion(module_id):
         current_app.logger.error(f"Supabase error: {str(e)}")
         return jsonify({"status": "error", "message": f"Database error: {str(e)}"}), 500
     except Exception as e:
-        current_app.logger.error(f"Unexpected error: {str(e)}")
+        current_app.logger.error(f"Unexpected error: {type(e).__name__}: {str(e)}")
         return jsonify({"status": "error", "message": f"Unexpected error: {str(e)}"}), 500
