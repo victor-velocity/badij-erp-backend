@@ -101,7 +101,11 @@ def add_new_stock(data: dict):
         if not create_transaction.data:
             raise Exception("Failed to create inventory transaction")
 
-        return {response: create_transaction.data, "barcodes": list(all_barcodes)}
+        return {
+            "boxes": response.data,
+            "barcodes": list(all_barcodes),
+            "transaction": create_transaction.data[0] if create_transaction.data else None
+        }
     
     raise Exception("Failed to add new stock")
 

@@ -136,7 +136,6 @@ def fetch_stock_by_location(location_id):
         }), 500
 
 
-
 @app_views.route('/stocks', methods=['POST'], strict_slashes=False)
 @role_required(['super_admin', 'manager'])
 @login_required
@@ -156,50 +155,52 @@ def create_stock_entry():
     }
     """
     try:
-        user = g.supabase_user_client.from_('employees').select('department:department_id(name)').eq('user_id', g.current_user).execute()
+        user = g.supabase_user_client.from_('employees') \
+            .select('department:department_id(name)') \
+            .eq('user_id', g.current_user).execute()
+        
         department = user.data[0]['department']['name']
-        if department == 'warehouse' or g.user_role == 'super_admin':
-            data = request.get_json()
-            print("Received data:", data)  # Debugging line
-            try:
-                transaction = add_new_stock(data)
-                print("Created stock entry:", transaction)  # Debugging line
-                #add the barcodes to database
-                for barcode in transaction.get("barcodes", []):
-                    try:
-                        g.service_supabase_client.from_('barcodes').insert({"barcode": barcode, "transaction_id": transaction['response'][0]['id']}).execute()
-                    except Exception as e:
-                        current_app.logger.error(f"Error inserting barcode {barcode}: {str(e)}")
-                        traceback.print_exc()
-                
-                return jsonify({
-                    "status": "success",
-                    "data": transaction['response'],
-                    "barcodes": transaction.get("barcodes", [])
-                }), 201
-            except ValidationError as ve:
-                current_app.logger.error(f"Validation error: {ve.json()}")
-                return jsonify({
-                    "status": "error",
-                    "message": ve.errors()
-                }), 400
-            except Exception as e:
-                current_app.logger.error(f"Error adding stock entry: {str(e)}")
-                traceback.print_exc()
-                return jsonify({
-                    "status": "error",
-                    "message": str(e)
-                }), 500
-        return jsonify({
-            "status": "error",
-            "message": "You do not have permission to perform this action"
-        }), 403
+        if department != 'warehouse' and g.user_role != 'super_admin':
+            return jsonify({"status": "error", "message": "Permission denied"}), 403
+
+        data = request.get_json()
+        if not data:
+            return jsonify({"status": "error", "message": "Invalid JSON"}), 400
+
+        print("Received data:", data)  # Fixed
+
+        try:
+            transaction = add_new_stock(data)
+            print("Created stock entry:", transaction)
+
+            # Insert barcodes
+            for barcode in transaction.get("barcodes", []):
+                try:
+                    g.service_supabase_client.from_('barcodes').insert({
+                        "barcode": barcode,
+                        "transaction_id": transaction['transaction']['id']
+                    }).execute()
+                except Exception as e:
+                    current_app.logger.error(f"Barcode insert failed: {str(e)}")
+
+            return jsonify({
+                "status": "success",
+                "data": transaction["boxes"],
+                "barcodes": transaction["barcodes"],
+                "transaction": transaction["transaction"]
+            }), 201
+
+        except ValueError as ve:
+            return jsonify({"status": "error", "message": str(ve)}), 400
+        except Exception as e:
+            current_app.logger.error(f"Stock entry error: {str(e)}")
+            traceback.print_exc()
+            return jsonify({"status": "error", "message": str(e)}), 500
+
     except Exception as e:
         traceback.print_exc()
-        return jsonify({
-            "status": "error",
-            "message": str(e)
-        }), 500
+        return jsonify({"status": "error", "message": str(e)}), 500
+
 
 
 # sell stocks

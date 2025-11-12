@@ -168,44 +168,67 @@ def create_order():
 @role_required(['super_admin', 'manager'])
 @login_required
 def update_order(order_id):
-    """
-    Update an existing sales order.
-    """
     try:
-        user = g.supabase_user_client.from_('employees').select('department:department_id(name)').eq('user_id', g.current_user).execute()
-        department = user.data[0]['department']['name']
-        if department != 'sales' and g.user_role != 'super_admin':
+        # Get employee + department
+        emp_res = g.supabase_user_client.from_('employees')\
+            .select('id, department:department_id(name)')\
+            .eq('user_id', g.current_user)\
+            .execute()
+        
+        if not emp_res.data:
+            return jsonify({"status": "error", "message": "Employee not found"}), 400
+
+        employee = emp_res.data[0]
+        department = employee['department']['name']
+
+        # Permission: sales, warehouse, or super_admin
+        if department not in ['sales', 'warehouse'] and g.user_role != 'super_admin':
             return jsonify({
                 "status": "error",
                 "message": "You do not have permission to perform this action"
             }), 403
-        
+
         data = request.get_json()
+        if not data:
+            return jsonify({"status": "error", "message": "No data provided"}), 400
+
         validated_data = OrderUpdateSchema(**data)
         order_data = validated_data.model_dump(exclude_unset=True)
-        order_data['updated_by'] = g.current_user
 
-        update_order = g.supabase_user_client.from_('sales_orders').update(order_data).eq('order_id', order_id).execute()
-        if not update_order.data:
-            return jsonify({
-                "status": "error",
-                "message": "Order not found or failed to update"
-            }), 404
+        # Restrict warehouse fields
+        if department == 'warehouse':
+            allowed = {'status', 'tracking_number', 'dispatched_at', 'notes'}
+            order_data = {k: v for k, v in order_data.items() if k in allowed}
+            if not order_data:
+                return jsonify({"status": "error", "message": "No valid fields to update"}), 400
 
-        return jsonify({
-            "status": "success",
-            "data": update_order.data
-        }), 200
+        # Set updated_by to employee.id (not auth uid)
+        order_data['updated_by'] = employee['id']
+
+        # CRITICAL: Use correct table
+        update_res = g.supabase_user_client.from_('orders')\
+            .update(order_data)\
+            .eq('order_id', order_id)\
+            .execute()
+
+        # Debug
+        current_app.logger.info(f"Update response: {update_res}")
+
+        if not update_res.data:
+            # Check if order exists
+            check = g.supabase_user_client.from_('orders')\
+                .select('order_id')\
+                .eq('order_id', order_id)\
+                .execute()
+            if not check.data:
+                return jsonify({"status": "error", "message": "Order not found"}), 404
+            else:
+                return jsonify({"status": "error", "message": "Update failed (RLS or validation)"}), 403
+
+        return jsonify({"status": "success", "data": update_res.data}), 200
 
     except ValidationError as ve:
-        current_app.logger.error(f"Validation error: {ve.errors()}")
-        return jsonify({
-            "status": "error",
-            "message": ve.errors()
-        }), 400
+        return jsonify({"status": "error", "message": ve.errors()}), 400
     except Exception as e:
-        current_app.logger.error(f"Error updating order: {str(e)}")
-        return jsonify({
-            "status": "error",
-            "message": str(e)
-        }), 500
+        current_app.logger.error(f"Error in update_order: {traceback.format_exc()}")
+        return jsonify({"status": "error", "message": str(e)}), 500

@@ -53,7 +53,7 @@ def fetch_customer(customer_id):
     try:
         user = g.supabase_user_client.from_('employees').select('department:department_id(name)').eq('user_id', g.current_user).execute()
         department = user.data[0]['department']['name']
-        if department != 'sales' and g.user_role != 'super_admin':
+        if department not in ['sales', 'warehouse'] and g.user_role != 'super_admin':
             return jsonify({
                 "status": "error",
                 "message": "You do not have permission to perform this action"
