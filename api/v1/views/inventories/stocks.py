@@ -2,6 +2,7 @@ from flask import g, current_app, jsonify, request
 from api.v1.views import app_views
 from api.v1.auth import login_required, role_required
 from pydantic import ValidationError
+from api.v1.utils.pdf_generator import generate_barcode_pdf
 from api.v1.services.inventories.transactions import (
     add_new_stock,
     get_all_stocks,
@@ -10,6 +11,7 @@ from api.v1.services.inventories.transactions import (
     sell_stock
 )
 import traceback
+import base64
 
 
 
@@ -141,18 +143,7 @@ def fetch_stock_by_location(location_id):
 @login_required
 def create_stock_entry():
     """
-    Add new stock entry to the inventory.
-    Expected JSON payload:
-    {
-        "contents_type": "product" or "component",
-        "content_id": uuid,
-        "quantity_in_box": integer,
-        "status": "in_stock" or "out_of_stock" or "sold" or "reserved",
-        "location": uuid,
-        "shelf": "optional shelf info",
-        "batch_id": "uuid",
-        "boxes_count": integer,
-    }
+    Add new stock entry to the inventory + generate PDF labels.
     """
     try:
         user = g.supabase_user_client.from_('employees') \
@@ -167,27 +158,56 @@ def create_stock_entry():
         if not data:
             return jsonify({"status": "error", "message": "Invalid JSON"}), 400
 
-        print("Received data:", data)  # Fixed
+        print("Received data:", data)
 
         try:
+            # Call service to create boxes and get item name
             transaction = add_new_stock(data)
             print("Created stock entry:", transaction)
 
-            # Insert barcodes
+            # --- Generate PDF ---
+            barcode_data = [
+                {
+                    "barcode": box['barcode'],
+                    "quantity_in_box": box['quantity_in_box']
+                }
+                for box in transaction["boxes"]
+            ]
+
+            pdf_buffer = generate_barcode_pdf(
+                barcodes_data=barcode_data,
+                item_name=transaction["item_name"],
+                batch_id=data["batch_id"],
+                boxes_count=transaction["boxes_count"],
+                quantity_per_box=data["quantity_in_box"],
+                password="madison123"
+            )
+
+            pdf_base64 = base64.b64encode(pdf_buffer.read()).decode('utf-8')
+            pdf_filename = f"{transaction['item_name'].replace(' ', '_')}_{data['batch_id']}.pdf"
+
+            # --- Insert barcodes into DB ---
             for barcode in transaction.get("barcodes", []):
                 try:
                     g.service_supabase_client.from_('barcodes').insert({
                         "barcode": barcode,
-                        "transaction_id": transaction['transaction']['id']
+                        "transaction_id": transaction['transaction']['transaction_id']
                     }).execute()
                 except Exception as e:
                     current_app.logger.error(f"Barcode insert failed: {str(e)}")
 
+            # --- Return success with PDF ---
             return jsonify({
                 "status": "success",
                 "data": transaction["boxes"],
                 "barcodes": transaction["barcodes"],
-                "transaction": transaction["transaction"]
+                "transaction": transaction["transaction"],
+                "pdf": {
+                    "filename": pdf_filename,
+                    "data": pdf_base64,
+                    "password_protected": True,
+                    "password_hint": "Use 'madison123' to open"
+                }
             }), 201
 
         except ValueError as ve:
@@ -200,7 +220,6 @@ def create_stock_entry():
     except Exception as e:
         traceback.print_exc()
         return jsonify({"status": "error", "message": str(e)}), 500
-
 
 
 # sell stocks

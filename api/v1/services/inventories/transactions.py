@@ -54,7 +54,15 @@ def add_new_stock(data: dict):
     2. Check the type of stock
     
     """
+    # Before inserting boxes, fetch item name
     table = 'products' if data['contents_type'] == 'product' else 'components'
+    item_query = g.supabase_user_client.from_(table) \
+        .select('name').eq(data['contents_type'] + '_id', data['contents_id']).execute()
+
+    if not item_query.data:
+        raise Exception("Item not found")
+
+    item_name = item_query.data[0]['name']
     sku = g.supabase_user_client.from_(table).select('sku').eq(data['contents_type'] + '_id', data['contents_id']).execute().data[0]['sku']
     batch_number = g.supabase_user_client.from_('import_batches').select('batch_number').eq('batch_id', data['batch_id']).execute().data[0]['batch_number']
 
@@ -104,7 +112,9 @@ def add_new_stock(data: dict):
         return {
             "boxes": response.data,
             "barcodes": list(all_barcodes),
-            "transaction": create_transaction.data[0] if create_transaction.data else None
+            "transaction": create_transaction.data[0],
+            "item_name": item_name,
+            "boxes_count": data['boxes_count']
         }
     
     raise Exception("Failed to add new stock")
