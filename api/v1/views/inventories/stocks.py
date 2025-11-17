@@ -158,12 +158,10 @@ def create_stock_entry():
         if not data:
             return jsonify({"status": "error", "message": "Invalid JSON"}), 400
 
-        print("Received data:", data)
 
         try:
             # Call service to create boxes and get item name
             transaction = add_new_stock(data)
-            print("Created stock entry:", transaction)
 
             # --- Generate PDF ---
             barcode_data = [
@@ -187,11 +185,12 @@ def create_stock_entry():
             pdf_filename = f"{transaction['item_name'].replace(' ', '_')}_{data['batch_id']}.pdf"
 
             # --- Insert barcodes into DB ---
-            for barcode in transaction.get("barcodes", []):
+            for barcode, box in zip(transaction.get("barcodes", []), transaction["boxes"]):
                 try:
-                    g.service_supabase_client.from_('barcodes').insert({
+                    g.service_supabase_client.from_("barcodes").insert({
                         "barcode": barcode,
-                        "transaction_id": transaction['transaction']['transaction_id']
+                        "box_id": box["box_id"],
+                        "transaction_id": transaction["transaction"]["transaction_id"]  # ← CORRECT
                     }).execute()
                 except Exception as e:
                     current_app.logger.error(f"Barcode insert failed: {str(e)}")
@@ -222,59 +221,64 @@ def create_stock_entry():
         return jsonify({"status": "error", "message": str(e)}), 500
 
 
-# sell stocks
 @app_views.route('/stocks/sell', methods=['POST'], strict_slashes=False)
 @role_required(['super_admin', 'manager'])
 @login_required
 def sell_stock_in_batch():
     """
-    Sell stock items in batch.
-    Expected JSON payload:
+    Sell multiple boxes in batch.
+    Expected payload:
     [
-    
         {
-            "box_id": "uuid",
-            "requested_quantity": integer
-            "order_id": "uuid"
+            "box_id": "uuid-string",
+            "requested_quantity": int,
+            "order_id": "uuid-string"
         }
     ]
     """
     try:
-        user = g.supabase_user_client.from_('employees').select('department:department_id(name)').eq('user_id', g.current_user).execute()
-        department = user.data[0]['department']['name']
-        if department == 'warehouse' or g.user_role == 'super_admin':
-            data = request.get_json()
-            print("Received data for selling stock:", data)  # Debugging line
-            try:
-                sold_stocks = sell_stock(data)
-                return jsonify({
-                    "status": "success",
-                    "data": sold_stocks
-                }), 200
-            except ValueError as ve:
-                current_app.logger.error(f"Value error: {str(ve)}")
-                return jsonify({
-                    "status": "error",
-                    "message": str(ve)
-                }), 400
-            except Exception as e:
-                current_app.logger.error(f"Error selling stock: {str(e)}")
-                traceback.print_exc()
-                return jsonify({
-                    "status": "error",
-                    "message": str(e)
-                }), 500
+        # Permission check
+        user = g.supabase_user_client.from_('employees') \
+            .select('department:department_id(name)') \
+            .eq('user_id', g.current_user).execute()
+        
+        department = user.data[0]['department']['name'] if user.data else None
+        if department != 'warehouse' and g.user_role != 'super_admin':
+            return jsonify({"status": "error", "message": "Permission denied"}), 403
+
+        data = request.get_json()
+        if not data:
+            return jsonify({"status": "error", "message": "No JSON data provided"}), 400
+
+        if not isinstance(data, list):
+            return jsonify({"status": "error", "message": "Expected a list of items"}), 400
+
+        if len(data) == 0:
+            return jsonify({"status": "error", "message": "Empty items list"}), 400
+
+        for i, item in enumerate(data):
+            if not isinstance(item, dict):
+                return jsonify({"status": "error", "message": f"Item {i} is not a valid object"}), 400
+            if "box_id" not in item or "requested_quantity" not in item or "order_id" not in item:
+                return jsonify({"status": "error", "message": f"Missing fields in item {i}"}), 400
+            if not isinstance(item["requested_quantity"], int) or item["requested_quantity"] <= 0:
+                return jsonify({"status": "error", "message": f"Invalid requested_quantity in item {i}"}), 400
+
+
+        result = sell_stock(data)
+
         return jsonify({
-            "status": "error",
-            "message": "You do not have permission to perform this action"
-        }), 403
+            "status": "success",
+            "data": result,
+            "message": "Stock sold successfully"
+        }), 200
+
+    except ValueError as ve:
+        return jsonify({"status": "error", "message": str(ve)}), 400
     except Exception as e:
+        current_app.logger.error(f"Sell stock error: {str(e)}")
         traceback.print_exc()
-        return jsonify({
-            "status": "error",
-            "message": str(e)
-        }), 500
-    
+        return jsonify({"status": "error", "message": "Internal server error"}), 500
 
 #get all transactions history
 @app_views.route('/inventory/transactions', methods=['GET'], strict_slashes=False)
@@ -318,49 +322,58 @@ def fetch_inventory_transactions():
         }), 500
 
 
-#fetch box by barcode
 @app_views.route('/stocks/barcode/<string:barcode>', methods=['GET'], strict_slashes=False)
 @role_required(['super_admin', 'manager', 'user'])
 @login_required
-def fetch_stock_by_barcode(barcode):
-    """
-    Retrieve stock details for a specific box by its barcode.
-    """
-    try:
-        user = g.supabase_user_client.from_('employees').select('department:department_id(name)').eq('user_id', g.current_user).execute()
-        department = user.data[0]['department']['name']
-        if department in ['warehouse'] or g.user_role == 'super_admin':
-            try:
-                stock_response = g.service_supabase_client.from_('barcodes').select('*').eq('barcode', barcode).execute()
-                if stock_response.data:
-                    return jsonify({
-                        "status": "success",
-                        "data": stock_response.data[0]
-                    }), 200
-                else:
-                    return jsonify({
-                        "status": "error",
-                        "message": "Barcode not found"
-                    }), 404
-            except Exception as e:
-                current_app.logger.error(f"Error fetching stock by barcode: {str(e)}")
-                traceback.print_exc()
-                return jsonify({
-                    "status": "error",
-                    "message": str(e)
-                }), 500
-        return jsonify({
-            "status": "error",
-            "message": "You do not have permission to perform this action"
-        }), 403
-        
-    except Exception as e:
-        traceback.print_exc()
-        return jsonify({
-            "status": "error",
-            "message": str(e)
-        }), 500
-    
+def get_box_by_barcode(barcode):
+    # Use SERVICE client (bypasses RLS)
+    res = (g.service_supabase_client
+           .from_('barcodes')
+           .select('barcode, box_id, boxes!inner(contents_id, contents_type, quantity_in_box)')
+           .eq('barcode', barcode)
+           .execute())
+
+    if not res.data:
+        return jsonify({"status": "error", "message": "Barcode not found"}), 404
+
+    box = res.data[0]['boxes']
+    barcode_data = res.data[0]
+
+    # Determine table and column
+    if box['contents_type'] == 'product':
+        table = 'products'
+        id_col = 'product_id'
+        name_col = 'name'
+    else:
+        table = 'components'
+        id_col = 'component_id'
+        name_col = 'name'
+
+    # Use correct column names
+    item = (g.service_supabase_client
+            .from_(table)
+            .select(f'{id_col}, {name_col}')
+            .eq(id_col, box['contents_id'])
+            .single()
+            .execute())
+
+    if not item.data:
+        return jsonify({"status": "error", "message": f"{box['contents_type'].title()} not found"}), 404
+
+    # Build response
+    result = {
+        "barcode": barcode_data['barcode'],
+        "box_id": barcode_data['box_id'],
+        "boxes": {
+            "product_id": item.data[id_col] if box['contents_type'] == 'product' else None,
+            "product_name": item.data[name_col] if box['contents_type'] == 'product' else None,
+            "component_id": item.data[id_col] if box['contents_type'] == 'component' else None,
+            "component_name": item.data[name_col] if box['contents_type'] == 'component' else None,
+            "quantity_in_box": box['quantity_in_box']
+        }
+    }
+
+    return jsonify({"status": "success", "data": result}), 200
 
 #Fetch all barcodes for a transaction
 @app_views.route('/inventory/transactions/<string:transaction_id>/barcodes', methods=['GET'], strict_slashes=False)

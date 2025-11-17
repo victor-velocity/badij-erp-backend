@@ -54,7 +54,6 @@ def add_new_stock(data: dict):
     2. Check the type of stock
     
     """
-    # Before inserting boxes, fetch item name
     table = 'products' if data['contents_type'] == 'product' else 'components'
     item_query = g.supabase_user_client.from_(table) \
         .select('name').eq(data['contents_type'] + '_id', data['contents_id']).execute()
@@ -125,14 +124,10 @@ def get_all_stocks():
     """
     Check available stock for products and components with breakdown.
     """
-    # Fetch products
-    print("Fetching all stocks...")  # Debugging line
     products = g.supabase_user_client.from_('products').select(
         'product_id, sku, name, stock_quantity, '
         'bom(component_id, quantity, components(sku, name, stock_quantity))'
     ).execute().data
-    print("Fetched products:", products)  # Debugging line
-    print(products)  # Debugging line
 
     # Fetch components
     components = g.supabase_user_client.from_('components').select(
@@ -224,64 +219,113 @@ def get_stock_by_id(product_id: str):
 
 def sell_stock(data: list):
     """
-    Sell stock by updating box statuses and creating an outbound transaction.
-    Expected input: List of dicts with 'box_id', 'order_id' and 'requested_quantity'
-    """
-    sold_boxes = []
-
-    created_by = g.supabase_user_client.from_('employees').select('id').eq('user_id', g.current_user).eq('status', 'active').execute().data[0]['id']
-    if not created_by:
-        raise Exception("Employee record not found for the current user")
+    Sell stock by reducing box quantities and creating an outbound transaction.
     
-    stocks = data['stocks']
-    for item in stocks:
-        box = g.supabase_user_client.from_('boxes').select('*').eq('box_id', item['box_id']).eq('status', 'in_stock').execute().data
-        if not box:
-            raise Exception(f"Box with ID {item['box_id']} not found or not available for sale")
-        box = box[0]
-        
-        if int(item['requested_quantity']) > int(box['quantity_in_box']):
-            raise ValueError(f"Requested quantity exceeds available quantity in box {item['box_id']}")
-        
-        # Update box status and quantity
-        new_quantity = int(box['quantity_in_box']) - int(item['requested_quantity'])
+    Expected input:
+    [
+        {
+            "box_id": "uuid",
+            "requested_quantity": int,
+            "order_id": "uuid"   ← same for all items in batch
+        }
+    ]
+    """
+    if not isinstance(data, list) or len(data) == 0:
+        raise ValueError("Expected non-empty list of items to sell")
+
+    sold_boxes = []
+    
+    # Get employee ID for transaction
+    employee_res = g.supabase_user_client.from_('employees') \
+        .select('id').eq('user_id', g.current_user).single().execute()
+    
+    if not employee_res.data:
+        raise Exception("Employee record not found")
+    
+    created_by = employee_res.data['id']
+
+    total_sold = 0
+
+    # Process each item in the batch
+    for item in data:
+        box_id = item.get("box_id")
+        requested_qty = item.get("requested_quantity")
+        order_id = item.get("order_id")
+
+        if not box_id or not isinstance(requested_qty, int) or requested_qty <= 0:
+            raise ValueError(f"Invalid item data: {item}")
+
+        # Fetch box (must be in_stock)
+        box_res = g.supabase_user_client.from_('boxes') \
+            .select('*') \
+            .eq('box_id', box_id) \
+            .eq('status', 'in_stock') \
+            .single().execute()
+
+        if not box_res.data:
+            raise ValueError(f"Box {box_id} not found or not available for sale")
+
+        box = box_res.data
+
+        if requested_qty > box['quantity_in_box']:
+            raise ValueError(
+                f"Requested {requested_qty} but only {box['quantity_in_box']} available in box {box_id}"
+            )
+
+        # Update box
+        new_quantity = box['quantity_in_box'] - requested_qty
         new_status = 'sold' if new_quantity == 0 else 'in_stock'
-        update_data = {
+
+        update_payload = {
             "quantity_in_box": new_quantity,
             "status": new_status
         }
-        update_validated = BoxUpdateSchema(**update_data)
-        update_data = update_validated.model_dump(exclude_unset=True)
 
-        g.supabase_user_client.from_('boxes').update(update_data).eq('box_id', item['box_id']).execute()
-        
-        sold_boxes.append({
-            "box_id": item['box_id'],
-            "sold_quantity": item['requested_quantity'],
-            "remaining_quantity": new_quantity,
-            "status": new_status
-        })
+        g.supabase_user_client.from_('boxes') \
+            .update(update_payload) \
+            .eq('box_id', box_id) \
+            .execute()
 
-        # Update overall stock
+        # Reduce total stock via RPC
         g.supabase_user_client.rpc('update_stock', {
-            'p_contents_type': box['contents_type'], 
-            'p_contents_id': box['contents_id'], 
-            'p_quantity_change': item['requested_quantity']
+            'p_contents_type': box['contents_type'],
+            'p_contents_id': box['contents_id'],
+            'p_quantity_change': -requested_qty  # Negative = reduce
         }).execute()
 
+        sold_boxes.append({
+            "box_id": box_id,
+            "sold_quantity": requested_qty,
+            "remaining_quantity": new_quantity,
+            "new_status": new_status
+        })
+
+        total_sold += requested_qty
+
+    # Create single outbound transaction for the whole batch
     transaction_data = {
         "type": "outbound",
-        "order_id": data['order_id'] if 'order_id' in data else None,
-        "notes": f'Sold {sum(int(item["requested_quantity"]) for item in stocks)} items from {len(stocks)} boxes',
+        "order_id": data[0].get("order_id"),  # All items should have same order_id
+        "notes": f"Sold {total_sold} units from {len(data)} box(es) for order",
         "created_by": created_by
     }
-    validated_transaction = TransactionCreateSchema(**transaction_data)
-    transaction = validated_transaction.model_dump()
-    create_transaction = g.supabase_user_client.from_('inventory_transactions').insert(transaction).execute()
-    if not create_transaction.data:
-        raise Exception("Failed to create inventory transaction")
 
-    return sold_boxes
+    try:
+        validated = TransactionCreateSchema(**transaction_data)
+        tx = validated.model_dump()
+        result = g.supabase_user_client.from_('inventory_transactions') \
+            .insert(tx).execute()
+
+        if not result.data:
+            raise Exception("Failed to record transaction")
+    except Exception as e:
+        raise Exception(f"Transaction failed: {str(e)}")
+
+    return {
+        "sold_boxes": sold_boxes,
+        "total_units_sold": total_sold,
+        "transaction Recorded": True
+    }
 
 def get_stock_by_location(location_id: str):
     """
