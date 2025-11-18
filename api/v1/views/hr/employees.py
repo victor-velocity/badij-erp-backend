@@ -4,7 +4,6 @@ from uuid import UUID
 from api.v1.views import app_views
 import traceback
 from pydantic import ValidationError
-from api.v1.utils.email import send_welcome_email
 import datetime
 from api.v1.services.hr.document_services import (
     create_employee_document as employee_document_service,
@@ -110,19 +109,6 @@ def create_employee():
             return jsonify({"error": "HR Manager cannot create Super Admin users"}), 403
         
         response = create_auth_user_and_employee(data)
-        
-        auth_user = response.get('user')
-        employee = response.get('employee')
-        temp_password = data.get('password') or data.get('temporary_password')
-        
-        if auth_user and employee:
-            send_welcome_email(
-                email=auth_user['email'],
-                name=f"{employee.get('first_name', '')} {employee.get('last_name', '')}".strip(),
-                password=temp_password or "123456",
-                role=data.get('initial_role', 'user')
-            )
-
         employee_id = response.get('employee')['id']
         documents = data.get('documents', [])
         processed_documents = []
