@@ -18,7 +18,7 @@ class ComponentUpdateSchema(BaseModel):
     name: Optional[str] = None
     description: Optional[str] = None
     sku: Optional[str] = None
-    color: Optional[str] = Non
+    color: Optional[str] = None
     component_image: Optional[str] = None
     stock_quantity: Optional[int] = Field(None, ge=0)
 
