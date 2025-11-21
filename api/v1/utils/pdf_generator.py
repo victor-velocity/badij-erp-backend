@@ -76,8 +76,19 @@ def generate_barcode_pdf(
 
         y = start_y - (idx % labels_per_page) * row_height
 
-        # ---- BOLD QR (larger, thicker) ----
-        qr = qrcode.QRCode(version=1, box_size=12, border=4)
+        # 1. First: Draw the barcode text (so it's on top of any overlap)
+        barcode = info["barcode"]
+        c.setFont("Helvetica-Bold", 12)
+
+        # First line of barcode (always shown)
+        c.drawCentredString(width / 2, y + 8 * mm, barcode[:36])
+
+        # Second line if needed
+        if len(barcode) > 36:
+            c.drawCentredString(width / 2, y + 8 * mm - 14, barcode[36:72])
+
+        # 2. Then draw the QR code UNDER the text (lower Y)
+        qr = qrcode.QRCode(version=1, box_size=13, border=4)
         qr.add_data(info["barcode"])
         qr.make(fit=True)
         img = qr.make_image(fill_color="black", back_color="white")
@@ -85,31 +96,26 @@ def generate_barcode_pdf(
         img.save(img_io, "PNG")
         img_io.seek(0)
 
-        qr_width = 38 * mm
+        qr_size = 40 * mm
+        qr_y = y - 10 * mm
+
         c.drawImage(
             ImageReader(img_io),
-            (width - qr_width) / 2,
-            y + 6 * mm,
-            width=qr_width,
-            height=qr_width,
+            (width - qr_size) / 2,
+            qr_y,
+            width=qr_size,
+            height=qr_size,
             mask="auto"
         )
 
-        # ---- Barcode text (bold, wrap long codes) ----
-        barcode = info["barcode"]
-        c.setFont("Helvetica-Bold", 11)
-        c.drawCentredString(width / 2, y + 2 * mm, barcode[:36])
-        if len(barcode) > 36:
-            c.drawCentredString(width / 2, y - 4 * mm, barcode[36:72])
-
-        # ---- Quantity under QR ----
-        c.setFont("Helvetica", 10)
-        c.drawCentredString(width / 2, y - 12 * mm,
+        # 3. Quantity text below QR
+        c.setFont("Helvetica", 11)
+        c.drawCentredString(width / 2, qr_y - 12 * mm,
                             f"Qty in this box: {info['quantity_in_box']}")
 
-        # ---- Light separator line ----
+        # 4. Separator line
         c.setStrokeColorRGB(0.85, 0.85, 0.85)
-        c.line(margin_x, y - 18 * mm, width - margin_x, y - 18 * mm)
+        c.line(margin_x, y - 22 * mm, width - margin_x, y - 22 * mm)
 
     # -----------------------------------------------------------------
     # 4. Save
