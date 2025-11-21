@@ -19,7 +19,7 @@ def get_all_components():
         user = g.supabase_user_client.from_('employees').select('department:department_id(name)').eq('user_id', g.current_user).execute()
         department = user.data[0]['department']['name']
         if department == 'warehouse' or g.user_role == 'super_admin':
-            components = g.supabase_user_client.from_('components').select('component_id, name, description,  stock_quantity, sku, created_at, component_image').execute()
+            components = g.supabase_user_client.from_('components').select('component_id, name, description,  stock_quantity, color, sku, created_at, component_image').execute()
             if components.data:
                 return jsonify({
                     "status": "success",
@@ -50,7 +50,7 @@ def get_component(component_id):
         user = g.supabase_user_client.from_('employees').select('department:department_id(name)').eq('user_id', g.current_user).execute()
         department = user.data[0]['department']['name']
         if department == 'warehouse' or g.user_role == 'super_admin':
-            component = g.supabase_user_client.from_('components').select('component_id, name, description, stock_quantity, sku, created_at, component_image').eq('component_id', component_id).execute()
+            component = g.supabase_user_client.from_('components').select('component_id, name, description, stock_quantity, color, sku, created_at, component_image').eq('component_id', component_id).execute()
             if component.data:
                 return jsonify({
                     "status": "success",
