@@ -118,7 +118,7 @@ def create_order():
             }), 400
         
         validated_data = OrderCreateSchema(**data)
-        order_data = validated_data.model_dump(exclude={'products'})
+        order_data = validated_data.model_dump(exclude={'products', 'apply_discount', 'apply_vat'})
         created_by = g.supabase_user_client.from_('employees').select('id').eq('user_id', g.current_user).execute().data
         if not created_by:
             return jsonify({

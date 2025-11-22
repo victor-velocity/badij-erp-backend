@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import Optional, Literal
 import datetime
 import secrets
@@ -9,18 +9,36 @@ import time
 class OrderCreateSchema(BaseModel):
     customer_id: str
     delivery_date: Optional[str] = None
-    status: Optional[Literal['pending', 'shipped', 'delivered', 'processing', 'cancelled', 'unpaid']] = 'unpaid'
+    delivery_status: Optional[Literal['pending', 'shipped', 'delivered', 'processing', 'cancelled']] = 'pending'
+    payment_status: Optional[Literal['unpaid', 'paid', 'refunded']] = 'unpaid'
+    order_delivery_date: Optional[str] = None
     total_amount: float
     dispatch_address: str
     phone_number: str
     notes: Optional[str] = None
     additional_costs: Optional[float] = 0.0
-    
+    apply_discount: bool = False
+    apply_vat: bool = False
+    vat_percentage: Optional[float] = None
+    discount_percentage: Optional[float] = None
+
+    @field_validator('vat_percentage', 'discount_percentage', mode='before')
+    @classmethod
+    def handle_fixed_rates(cls, v: Optional[float], info):
+        field_name = info.field_name
+        
+        if field_name == 'vat_percentage':
+            return 7.5 if info.data.get('apply_vat') else 0.0
+        elif field_name == 'discount_percentage':
+            return 2.0 if info.data.get('apply_discount') else 0.0
+        
+        return 0.0 
 
 class OrderUpdateSchema(BaseModel):
     customer_id: Optional[str] = None
     delivery_date: Optional[str] = None
     status: Optional[Literal['pending', 'shipped', 'delivered', 'processing', 'cancelled', 'unpaid']] = None
+    order_delivery_date: Optional[str] = None
     total_amount: Optional[float] = None
     dispatch_address: Optional[str] = None
     phone_number: Optional[str] = None
