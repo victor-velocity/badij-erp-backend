@@ -9,7 +9,7 @@ import time
 class OrderCreateSchema(BaseModel):
     customer_id: str
     delivery_date: Optional[str] = None
-    status: Optional[Literal['pending', 'shipped', 'delivered', 'processing', 'canceled', 'unpaid']] = 'unpaid'
+    status: Optional[Literal['pending', 'shipped', 'delivered', 'processing', 'cancelled', 'unpaid']] = 'unpaid'
     total_amount: float
     dispatch_address: str
     phone_number: str
@@ -20,7 +20,7 @@ class OrderCreateSchema(BaseModel):
 class OrderUpdateSchema(BaseModel):
     customer_id: Optional[str] = None
     delivery_date: Optional[str] = None
-    status: Optional[Literal['pending', 'shipped', 'delivered', 'processing', 'canceled', 'unpaid']] = None
+    status: Optional[Literal['pending', 'shipped', 'delivered', 'processing', 'cancelled', 'unpaid']] = None
     total_amount: Optional[float] = None
     dispatch_address: Optional[str] = None
     phone_number: Optional[str] = None
