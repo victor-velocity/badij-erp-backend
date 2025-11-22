@@ -47,6 +47,9 @@ def create_auth_user_and_employee(
     Handles rollback if employee record creation fails.
     """
     new_user_id = None
+
+    if not data['email'].endswith('@madisonjay.com'):
+        raise ValueError("Email must belong to the organization's domain.")
     try:
         # 1. Create user in Supabase Auth
         auth_response = g.service_supabase_client.auth.admin.create_user(
