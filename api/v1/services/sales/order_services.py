@@ -35,10 +35,9 @@ class OrderCreateSchema(BaseModel):
         return 0.0 
 
 class OrderUpdateSchema(BaseModel):
-    customer_id: Optional[str] = None
+    delivery_status: Optional[Literal['pending', 'processing', 'shipped', 'delivered', 'cancelled']] = None
+    payment_status: Optional[Literal['unpaid', 'paid', 'refunded']] = None
     delivery_date: Optional[str] = None
-    status: Optional[Literal['pending', 'shipped', 'delivered', 'processing', 'cancelled', 'unpaid']] = None
-    order_delivery_date: Optional[str] = None
     total_amount: Optional[float] = None
     dispatch_address: Optional[str] = None
     phone_number: Optional[str] = None
