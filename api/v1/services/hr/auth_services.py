@@ -48,8 +48,8 @@ def create_auth_user_and_employee(
     """
     new_user_id = None
 
-    if not data['email'].endswith('@madisonjay.com'):
-        raise ValueError("Email must belong to the organization's domain.")
+    if not data['email'].endswith('madisonjayng.com'):
+        raise ValueError("Invalid  email. Kindly use your madison jay official email.")
     try:
         # 1. Create user in Supabase Auth
         auth_response = g.service_supabase_client.auth.admin.create_user(

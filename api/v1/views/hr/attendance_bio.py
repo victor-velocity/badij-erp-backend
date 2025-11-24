@@ -84,7 +84,6 @@ def sync_attendance_transactions():
 
         biometric_service = BiometricService()
         store_response = biometric_service.sync_attendance(start_date=start_date, end_date=end_date)
-        # store_response = biometric_service.sync_attendance_transactions(transactions)
         return jsonify(store_response), 200
     
     except Exception as e:
@@ -116,6 +115,7 @@ def fetch_attendance_transactions():
         current_app.logger.error(f"Unexpected error: {str(e)}")
         traceback.print_exc()
         return jsonify({"error": str(e)}), 500
+
 
 #fetch per employee attendance transactions
 @app_views.route('hr/biometrics/attendance-transactions/<uuid:employee_id>', methods=['GET'])
