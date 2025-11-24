@@ -56,7 +56,7 @@ def get_leave_request(request_id):
         ).execute()
         if response.data:
             return jsonify(response.data[0]), 200
-        return jsonify({"error": "Leave request not found"}), 404
+        return jsonify([]), 204
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
