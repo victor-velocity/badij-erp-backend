@@ -102,7 +102,7 @@ def fetch_attendance_transactions():
         start_date = request.args.get('start_date')
         end_date = request.args.get('end_date')
 
-        query = g.supabase_user_client.from_('attendance_transactions').select('employee:employee_id(first_name, last_name, id, email), date, check_in, check_out, status')
+        query = g.supabase_user_client.from_('attendance_transactions').select('employee:employee_id(first_name, last_name, id, email, avatar_url), date, check_in, check_out, status')
         if start_date:
             query = query.gte('date', start_date)
         if end_date:
