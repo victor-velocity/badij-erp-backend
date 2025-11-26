@@ -141,29 +141,49 @@ def get_module_assignments(module_id):
         return jsonify({"error": str(e)}), 500
 
 
-@app_views.route('kss/modules/<uuid:module_id>/assignments', methods=['POST'])
+@app_views.route('/kss/modules/<uuid:module_id>/assignments', methods=['POST'])
 @login_required
 @role_required(['hr_manager', 'super_admin'])
 def create_assignment(module_id):
     try:
         data = request.get_json()
-        validated_data = AssignmentCreateSchema(**data)
-        assignment_data = validated_data.model_dump(exclude_unset=True)
-        assignment_data['module_id'] = str(module_id)
+        if not data:
+            return jsonify({"error": "No data provided"}), 400
 
-        created_assignment = g.supabase_user_client.from_('module_assignments').insert(assignment_data).execute()
-        if not created_assignment.data:
+        # This schema now allows "all"
+        validated_data = AssignmentCreateSchema(**data)
+
+        assignment_data = {
+            "module_id": str(module_id),
+            "department_id": None,
+            "role": None,
+        }
+
+        if validated_data.assignment_type == "department":
+            assignment_data["department_id"] = validated_data.department_id
+        elif validated_data.assignment_type == "role":
+            assignment_data["role"] = validated_data.role
+        # NEW: handle "all" explicitly (or just leave both null – both work)
+        elif validated_data.assignment_type == "all":
+            # both fields stay NULL → means “All Employees”
+            pass
+        else:
+            return jsonify({"error": "Invalid assignment_type"}), 400
+
+        result = g.supabase_user_client.from_('module_assignments') \
+            .insert(assignment_data) \
+            .execute()
+
+        if not result.data:
             return jsonify({"error": "Failed to create assignment"}), 500
-        
-        return jsonify(created_assignment.data[0]), 201
-    
+
+        return jsonify(result.data[0]), 201
+
     except ValidationError as ve:
-        current_app.logger.error(f"Validation error: {ve.errors()}")
-        return jsonify({"error": ve.errors()}), 400
-    
+        return jsonify({"error": "Validation failed", "details": [e["msg"] for e in ve.errors()]}), 400
     except Exception as e:
-        current_app.logger.error(f"Unexpected error: {str(e)}")
-        return jsonify({"error": str(e)}), 500
+        current_app.logger.error(f"Assignment creation error: {str(e)}")
+        return jsonify({"error": "Internal server error"}), 500
 
 # delete assignment
 @app_views.route('/kss/modules/assignments/<uuid:assignment_id>', methods=['DELETE'])

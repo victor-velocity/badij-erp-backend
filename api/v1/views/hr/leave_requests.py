@@ -35,10 +35,10 @@ def get_leave_requests():
         response = g.supabase_user_client.from_('leave_requests').select(
             '*, employee:employee_id(first_name, avatar_url, last_name, email), approver:approved_by(first_name, last_name, email)'
         ).execute()
-        if response.data:
-            return jsonify(response.data[0]), 200
+        if response.data:                     
+            return jsonify(response.data), 200
         else:
-            return jsonify({"error": "Leave request not found"}), 404
+            return '', 204
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 

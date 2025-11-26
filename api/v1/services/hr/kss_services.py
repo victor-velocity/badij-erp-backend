@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, EmailStr, HttpUrl
+from pydantic import BaseModel, Field, EmailStr, HttpUrl, root_validator
 from typing import Optional, Literal, List, Dict
 
 # Module Schemas
@@ -25,9 +25,29 @@ class LessonUpdateSchema(BaseModel):
 
 # Assignment Schemas
 class AssignmentCreateSchema(BaseModel):
-    role: Literal['super_admin', 'hr_manager', 'manager', 'user'] = 'user'
-    assignment_type: Literal['department', 'role'] = 'department'
+    assignment_type: Literal['department', 'role', "all"]
     department_id: Optional[str] = None
+    role: Optional[Literal['super_admin', 'hr_manager', 'manager', 'user']] = None
+
+    @root_validator(pre=True)
+    @classmethod
+    def check_assignment_rules(cls, values):
+        assignment_type = values.get('assignment_type')
+        department_id = values.get('department_id') 
+        role = values.get('role')
+
+        if assignment_type == 'department':
+            if not department_id:
+                raise ValueError('department_id is required when assignment_type is "department"')
+            if role is not None:
+                raise ValueError('role must be null when assigning by department')
+        elif assignment_type == 'role':
+            if not role:
+                raise ValueError('role is required when assignment_type is "role"')
+            if department_id is not None:
+                raise ValueError('department_id must be null when assigning by role')
+
+        return values
 
 class AssignmentUpdateSchema(BaseModel):
     role: Optional[Literal['super_admin', 'hr_manager', 'manager', 'user']] = None
