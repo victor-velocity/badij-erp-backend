@@ -203,18 +203,3 @@ def update_leave_balance(employee_id):
         return jsonify({"error": "Validation failed", "details": e.errors()}), 400
     except Exception as e:
         return jsonify({"error": str(e)}), 500
-
-@app_views.route('/leave_balance', methods=['GET'])
-@login_required
-@role_required(['super_admin', 'hr_manager', 'manager', 'user'])
-def get_leave_balance():
-    """
-    Get the current user's leave balance.
-    """
-    try:
-        employee_response = g.supabase_user_client.from_('employees').select('leave_balance').eq('user_id', g.current_user).execute()
-        if employee_response.data:
-            return jsonify({"leave_balance": employee_response.data[0]['leave_balance']}), 200
-        return jsonify({"error": "No employee record found"}), 404
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
